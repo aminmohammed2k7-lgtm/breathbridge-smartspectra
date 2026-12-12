@@ -1,0 +1,465 @@
+// @ts-check
+
+/** @typedef {'en' | 'am' | 'om'} Locale */
+
+export const LOCALES = /** @type {const} */ (["en", "am", "om"]);
+
+/** @type {Record<Locale, string>} */
+export const LOCALE_LABELS = {
+  en: "English",
+  am: "አማርኛ",
+  om: "Afaan Oromoo",
+};
+
+/** @type {Record<Locale, Record<string, string>>} */
+export const COPY = {
+  en: {
+    tagline: "Eyes-free guided breathing",
+    homeTitle: "A tide you can follow without looking.",
+    lede: "Spoken cues in English, Amharic, and Afaan Oromo. The pace can start near your own rhythm, then ease toward six breaths a minute.",
+    waitingTide: "The tide is waiting.",
+    disclaimer:
+      "NefasTide is a mindful breathing companion for adults 18 and older. It is an everyday calm and accessibility tool.",
+    dOptIn: "The camera stays off until you agree. Esc turns it off at once.",
+    dFrames: "Frames stay on this device. They are not saved or uploaded.",
+    dHistory: "No breathing or pulse history is kept. You can delete local preferences.",
+    dOnline:
+      "Live sensing needs internet only to validate the Presage API key and count credits. It does not run offline.",
+    dTelemetry: "No usage telemetry is sent, and no outside AI service writes the cues.",
+    optIn: "I agree to turn the camera on for this session.",
+    liveAction: "Live companion",
+    timerAction: "Camera-free timer",
+    agreeFirst: "Agree above before the camera can open.",
+    desktopOnly:
+      "Live sensing runs in the desktop app. Frames stay on the device and are not saved or uploaded. Internet is only for the Presage key check and credit count. The camera-free timer works here.",
+    matchBreath: "Match my breath first",
+    gentleAction: "Start a gentle tide",
+    pause: "Pause",
+    resume: "Resume",
+    stop: "Stop",
+    settings: "Settings",
+    speech: "Spoken coach",
+    speakTide: "Also speak in and out",
+    sound: "Tide sound",
+    apiKey: "Presage API key",
+    rememberKey: "Remember the key on this device",
+    camera: "Camera",
+    cameraLocked: "Agree to camera use before choosing a camera.",
+    breathingOnlySetting: "Breathing signals only",
+    deletePrefs: "Delete local preferences",
+    confirmDelete: "Confirm delete",
+    close: "Close",
+    keyboard: "Space pauses or resumes. M mutes the chime. Esc stops the camera.",
+    guidedPace: "Guided pace",
+    perMinute: "breaths each minute",
+    pulse: "Pulse",
+    breathing: "Breathing",
+    rhythmVar: "Rhythm variation",
+    settling: "Settling",
+    previewAlt: "Low resolution preview. Not saved.",
+    previewOff: "No preview is stored.",
+    language: "Language",
+    captionsNote: "Captions stay on, even if this device has no voice for the language.",
+    noHistory: "No breathing or pulse history is kept on this device.",
+    reconnectBanner: "The Presage key check dropped. Frames are still on this device. Reconnecting.",
+    sampleCue: "This is a sample of the spoken coach. It is not a camera reading.",
+    sampleButton: "Hear a sample cue",
+    gentleStarted: "A gentle tide is starting, then easing toward six breaths a minute.",
+    rhythmStarted: "Starting from your rhythm, then easing toward six breaths a minute.",
+    markPrompt: "Press Space at the top of three easy breaths.",
+    breathMark: "Breath",
+    uneven: "Those marks were too uneven. Try three easy breaths again.",
+    calibrating: "Settling. The tide waits for a steady signal.",
+    waiting: "Waiting for a steady signal.",
+    paused: "Paused.",
+    inhale: "In.",
+    exhale: "Out.",
+    hold: "Hold.",
+    moveCloser: "Come a little closer.",
+    moveBack: "Move back a little.",
+    brighterLight: "Find a brighter light.",
+    softerLight: "The light is harsh. Soften it.",
+    holdStill: "Hold still while this settles.",
+    ready: "You are set. Follow the tide.",
+    faceCamera: "Turn your face toward the camera.",
+    onePerson: "Only one person in view.",
+    lowFps: "The picture is too slow. Waiting.",
+    unstable: "Still settling. The tide is waiting.",
+    offline: "Camera-free timer. No camera, no network.",
+    reconnecting: "The key check paused. Trying again.",
+    reconnected: "The key check is back.",
+    stopped: "Camera off.",
+    blocked: "This device cannot open a live session.",
+    limited: "Live sensing is limited on this device.",
+    inconclusive: "Readiness is not clear yet. The camera stays off.",
+    keyRejected: "That key was not accepted. The camera stays off.",
+    credits: "The key has no credits left for a live session. The timer still works.",
+    configuration: "Those signals could not start. Try breathing signals only, or use the timer.",
+    cameraUnavailable: "That camera did not open. Pick another in Settings, or use the timer.",
+    sessionError: "The live session stopped. The timer still works.",
+    sessionEnded: "The picture stayed too slow, so the live session ended. Start it again when you are ready. The timer still works.",
+    prefsCleared: "Local preferences deleted.",
+    tideLabel: "Breathing tide",
+    breathingOnly: "Pulse signals did not start. Breathing signals only.",
+    limitedContinue: "Live sensing is limited here. The camera opens only because you agreed.",
+    keyPlaceholder: "Paste key",
+    noCameras: "No camera was found. You can still use the timer.",
+    defaultCamera: "Default camera",
+    timerTitle: "Camera-free timer",
+    liveTitle: "Live companion",
+    countdown: "Settling",
+    disclosures: "Before you begin",
+    skip: "Skip to the tide",
+    keyMissing: "Add a Presage API key in Settings. The camera stays off without one.",
+    hintSpace: "Pause or resume",
+    hintMute: "Mute or unmute the chime",
+    statusCamera: "Camera",
+    statusTide: "Tide",
+    statusReady: "Ready",
+    statusLimited: "Limited",
+    statusBlocked: "Blocked",
+    statusUnclear: "Unclear",
+    statusOff: "Off",
+    statusLocked: "Locked",
+    adultNotice: "18+ adult wellness notice",
+    adultConfirm: "I confirm I am 18 or older.",
+    adultRequired: "Confirm you are 18 or older before the camera can open.",
+    sampleReplay: "Sample Replay Mode",
+    sampleReplayNote: "Recorded sample. No camera and no API key.",
+  },
+  am: {
+    tagline: "ያለ እይታ የሚመራ ትንፋሽ",
+    homeTitle: "ሳይመለከቱ ሊከተሉት የሚችሉ ማዕበል።",
+    lede: "በእንግሊዝኛ፣ በአማርኛ እና በአፋን ኦሮሞ የሚነገሩ አጫጭር ምልክቶች። ፍጥነቱ ከራስዎ ምት ሊጀምርና ወደ ደቂቃ ስድስት ትንፋሽ ሊቀርብ ይችላል።",
+    waitingTide: "ማዕበሉ እየጠበቀ ነው።",
+    disclaimer: "NefasTide ለ18 እና ከዚያ በላይ ለሆኑ ጎልማሶች የንቃተ ህሊና ትንፋሽ አጋር ነው። የዕለት ተዕለት መረጋጋት መሣሪያ ነው።",
+    dOptIn: "ካሜራው እስክትስማሙ ድረስ ጠፍቷል። Esc ወዲያውኑ ያጠፋዋል።",
+    dFrames: "ፍሬሞች በዚህ መሣሪያ ላይ ይቆያሉ። አይቀመጡም፣ አይላኩም።",
+    dHistory: "የትንፋሽ ወይም የትርታ ታሪክ አይቀመጥም። የአካባቢ ምርጫዎችን መሰረዝ ይችላሉ።",
+    dOnline: "ቀጥታ ስሜት ኢንተርኔት የሚፈልገው የPresage ቁልፍን ለማረጋገጥና ክሬዲት ለመቁጠር ብቻ ነው። ከመስመር ውጭ አይሰራም።",
+    dTelemetry: "የአጠቃቀም ቴሌሜትሪ አይላክም። ምልክቶቹን የውጭ አገልግሎት አይጽፍም።",
+    optIn: "ለዚህ ክፍለ ጊዜ ካሜራው እንዲበራ እስማማለሁ።",
+    liveAction: "ቀጥታ አጋር",
+    timerAction: "ካሜራ የሌለው ሰዓት",
+    agreeFirst: "ካሜራው ከመከፈቱ በፊት ከላይ ይስማሙ።",
+    desktopOnly:
+      "ቀጥታ ስሜት በዴስክቶፕ መተግበሪያው ይሰራል። ፍሬሞች በመሣሪያው ላይ ይቆያሉ፣ አይቀመጡም፣ አይላኩም። ኢንተርኔት ለቁልፍ ማረጋገጫና ለክሬዲት ቆጠራ ብቻ ነው። ካሜራ የሌለው ሰዓት እዚህ ይሰራል።",
+    matchBreath: "መጀመሪያ ትንፋሼን አዛምድ",
+    gentleAction: "ለስላሳ ማዕበል ጀምር",
+    pause: "አሳርፍ",
+    resume: "ቀጥል",
+    stop: "አቁም",
+    settings: "ቅንብሮች",
+    speech: "የድምጽ አሰልጣኝ",
+    speakTide: "ውስጥ እና ውጭም ይናገር",
+    sound: "የማዕበል ድምጽ",
+    apiKey: "የPresage ቁልፍ",
+    rememberKey: "ቁልፉን በዚህ መሣሪያ ላይ አስታውስ",
+    camera: "ካሜራ",
+    cameraLocked: "ካሜራ ከመምረጥዎ በፊት ለመጠቀም ይስማሙ።",
+    breathingOnlySetting: "የትንፋሽ ምልክቶች ብቻ",
+    deletePrefs: "የአካባቢ ምርጫዎችን ሰርዝ",
+    confirmDelete: "መሰረዙን አረጋግጥ",
+    close: "ዝጋ",
+    keyboard: "Space ያሳርፋል ወይም ይቀጥላል። M የማዕበል ድምጽን ያጠፋል። Esc ካሜራውን ያጠፋል።",
+    guidedPace: "የሚመራ ፍጥነት",
+    perMinute: "ትንፋሽ በደቂቃ",
+    pulse: "ትርታ",
+    breathing: "ትንፋሽ",
+    rhythmVar: "የምት ልዩነት",
+    settling: "እየተስተካከለ",
+    previewAlt: "ዝቅተኛ ጥራት ቅድመ እይታ። አልተቀመጠም።",
+    previewOff: "ምንም ቅድመ እይታ አይቀመጥም።",
+    language: "ቋንቋ",
+    captionsNote: "ለቋንቋው ድምጽ ባይኖርም ጽሑፎቹ ይቆያሉ።",
+    noHistory: "በዚህ መሣሪያ ላይ የትንፋሽ ወይም የትርታ ታሪክ አይቀመጥም።",
+    reconnectBanner: "የPresage ቁልፍ ማረጋገጫ ተቋርጧል። ፍሬሞች አሁንም በዚህ መሣሪያ ላይ ናቸው። እንደገና በመገናኘት ላይ።",
+    sampleCue: "ይህ የድምጽ አሰልጣኝ ናሙና ነው። የካሜራ ንባብ አይደለም።",
+    sampleButton: "የናሙና ምልክት ስማ",
+    gentleStarted: "ለስላሳ ማዕበል እየጀመረ ነው፣ ከዚያ ወደ ደቂቃ ስድስት ትንፋሽ ይቀርባል።",
+    rhythmStarted: "ከእርስዎ ምት እየጀመረ፣ ወደ ደቂቃ ስድስት ትንፋሽ ይቀርባል።",
+    markPrompt: "በሦስት ቀላል ትንፋሾች አናት ላይ Space ይጫኑ።",
+    breathMark: "ትንፋሽ",
+    uneven: "ምልክቶቹ አልተስማሙም። ሦስት ቀላል ትንፋሾችን እንደገና ይሞክሩ።",
+    calibrating: "እየተስተካከለ ነው። ማዕበሉ የተረጋጋ ምልክት ይጠብቃል።",
+    waiting: "የተረጋጋ ምልክት እንጠብቃለን።",
+    paused: "ቆሟል።",
+    inhale: "ይውሰዱ።",
+    exhale: "ይልቀቁ።",
+    hold: "ይያዙ።",
+    moveCloser: "ትንሽ ይቅረቡ።",
+    moveBack: "ትንሽ ወደኋላ ይሂዱ።",
+    brighterLight: "ይበልጥ ብሩህ ብርሃን ያግኙ።",
+    softerLight: "ብርሃኑ ጠንካራ ነው። ያለስሉ።",
+    holdStill: "እስኪረጋ ድረስ አይንቀሳቀሱ።",
+    ready: "ተዘጋጅተዋል። ማዕበሉን ይከተሉ።",
+    faceCamera: "ፊትዎን ወደ ካሜራ ያዙሩ።",
+    onePerson: "አንድ ሰው ብቻ ይታይ።",
+    lowFps: "ምስሉ ቀርፋፋ ነው። እንጠብቃለን።",
+    unstable: "እየተረጋጋ ነው። ማዕበሉ ይጠብቃል።",
+    offline: "ካሜራ የሌለው ሰዓት። ካሜራም አውታረ መረብም የለም።",
+    reconnecting: "የቁልፍ ማረጋገጫ ቆሟል። እንደገና እየሞከረ ነው።",
+    reconnected: "የቁልፍ ማረጋገጫ ተመልሷል።",
+    stopped: "ካሜራው ጠፍቷል።",
+    blocked: "ይህ መሣሪያ የቀጥታ ክፍለ ጊዜ መክፈት አይችልም።",
+    limited: "በዚህ መሣሪያ ላይ ቀጥታ ስሜት ውስን ነው።",
+    inconclusive: "ዝግጁነቱ ገና ግልጽ አይደለም። ካሜራው ጠፍቷል።",
+    keyRejected: "ቁልፉ አልተቀበለም። ካሜራው ጠፍቷል።",
+    credits: "ለቀጥታ ክፍለ ጊዜ ክሬዲት አልቀረም። ሰዓቱ አሁንም ይሰራል።",
+    configuration: "ምልክቶቹ መጀመር አልቻሉም። የትንፋሽ ምልክቶችን ብቻ ይሞክሩ፣ ወይም ሰዓቱን ይጠቀሙ።",
+    cameraUnavailable: "ያ ካሜራ አልተከፈተም። በቅንብሮች ሌላ ይምረጡ፣ ወይም ሰዓቱን ይጠቀሙ።",
+    sessionError: "የቀጥታ ክፍለ ጊዜ ቆሟል። ሰዓቱ አሁንም ይሰራል።",
+    sessionEnded: "ምስሉ በጣም ቀርፋፋ ስለነበር የቀጥታ ክፍለ ጊዜ ተጠናቋል። ዝግጁ ሲሆኑ እንደገና ይጀምሩ። ሰዓቱ አሁንም ይሰራል።",
+    prefsCleared: "የአካባቢ ምርጫዎች ተሰርዘዋል።",
+    tideLabel: "የትንፋሽ ማዕበል",
+    breathingOnly: "የትርታ ምልክቶች አልተጀመሩም። የትንፋሽ ምልክቶች ብቻ።",
+    limitedContinue: "ቀጥታ ስሜት እዚህ ውስን ነው። ካሜራው የሚከፈተው ስለተስማሙ ብቻ ነው።",
+    keyPlaceholder: "ቁልፍ ይለጥፉ",
+    noCameras: "ካሜራ አልተገኘም። ሰዓቱን መጠቀም ይችላሉ።",
+    defaultCamera: "ነባሪ ካሜራ",
+    timerTitle: "ካሜራ የሌለው ሰዓት",
+    liveTitle: "ቀጥታ አጋር",
+    countdown: "እየተስተካከለ",
+    disclosures: "ከመጀመርዎ በፊት",
+    skip: "ወደ ማዕበሉ እለፍ",
+    keyMissing: "በቅንብሮች የPresage ቁልፍ ያክሉ። ያለ እሱ ካሜራው ጠፍቶ ይቆያል።",
+    hintSpace: "አሳርፍ ወይም ቀጥል",
+    hintMute: "ድምጹን አጥፋ ወይም አብራ",
+    statusCamera: "ካሜራ",
+    statusTide: "ማዕበል",
+    statusReady: "ዝግጁ",
+    statusLimited: "ውስን",
+    statusBlocked: "ተዘግቷል",
+    statusUnclear: "ግልጽ አይደለም",
+    statusOff: "ጠፍቷል",
+    statusLocked: "ተቆልፏል",
+    adultNotice: "የ18+ ጎልማሶች ማስታወሻ",
+    adultConfirm: "ዕድሜዬ 18 ወይም ከዚያ በላይ መሆኑን አረጋግጣለሁ።",
+    adultRequired: "ካሜራው ከመከፈቱ በፊት ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ።",
+    sampleReplay: "Sample Replay Mode",
+    sampleReplayNote: "የተቀዳ ናሙና። ካሜራም ቁልፍም የለም።",
+  },
+  om: {
+    tagline: "Hafuura ija malee qajeelfame",
+    homeTitle: "Yaa'ii osoo hin ilaalin hordofuu dandeessan.",
+    lede: "Gorsa gabaabaa Afaan Ingiliffaa, Amaariffaa fi Afaan Oromootiin. Saffisni dhahannaa keessan irraa jalqabee gara hafuura jahaa daqiiqatti dhiyaachuu danda'a.",
+    waitingTide: "Yaa'ichi eegaa jira.",
+    disclaimer: "NefasTide gargaaraa hafuuraa of hubannoo nama guddaa 18 fi isaa oliiti. Meeshaa tasgabbii guyyaa guyyaati.",
+    dOptIn: "Kaameeraan hanga hayyamtanitti cufaadha. Esc yeruma sanatti cufa.",
+    dFrames: "Fireemonni meeshaa kana irratti hafa. Hin kuufamu, hin ergamu.",
+    dHistory: "Seenaan hafuuraa yookaan dhahannaa hin kuufamu. Filannoo naannoo haquu dandeessu.",
+    dOnline:
+      "Hubannoon kallattii interneetii furtuu Presage mirkaneessuu fi kirediitii lakkaa'uuf qofa barbaada. Offline hin hojjetu.",
+    dTelemetry: "Odeeffannoon itti fayyadamaa hin ergamu. Gorsichi tajaajila alaa tokkolleen hin barreffamu.",
+    optIn: "Kaameeraan turtii kanaaf banamuuf nan hayyama.",
+    liveAction: "Gargaaraa kallattii",
+    timerAction: "Sa'aatii kaameeraa malee",
+    agreeFirst: "Kaameeraan dura hayyamuu qaba.",
+    desktopOnly:
+      "Hubannoon kallattii appii deeskitooppii irratti hojjeta. Fireemonni meeshaa irratti hafa, hin kuufamu, hin ergamu. Interneetiin mirkaneessa furtuu fi lakkaa'insa kirediitiif qofa. Sa'aatii kaameeraa malee asitti hojjeta.",
+    matchBreath: "Dursa hafuura koo walsimsiisi",
+    gentleAction: "Yaa'ii laafaa jalqabi",
+    pause: "Dhaabi",
+    resume: "Itti fufi",
+    stop: "Cufi",
+    settings: "Qindaa'ina",
+    speech: "Gorsa dubbii",
+    speakTide: "Ol fi gadi haa dubbatu",
+    sound: "Sagalee yaa'ii",
+    apiKey: "Furtuu Presage",
+    rememberKey: "Furtuu kana meeshaa kana irratti yaadadhu",
+    camera: "Kaameeraa",
+    cameraLocked: "Kaameeraa filachuu dura hayyamuu qabdu.",
+    breathingOnlySetting: "Mallattoo hafuuraa qofa",
+    deletePrefs: "Filannoo naannoo haqi",
+    confirmDelete: "Haqiinsa mirkaneessi",
+    close: "Cufi",
+    keyboard: "Space dhaaba yookaan itti fufa. M sagalee yaa'ii cufa. Esc kaameeraa cufa.",
+    guidedPace: "Saffisa qajeelfame",
+    perMinute: "hafuura daqiiqatti",
+    pulse: "Dhahannaa",
+    breathing: "Hafuura",
+    rhythmVar: "Garaagarummaa dhahannaa",
+    settling: "Sirreeffamaa",
+    previewAlt: "Ilaalcha sadarkaa gadaanaa. Hin kuufamne.",
+    previewOff: "Ilaalchi tokkollee hin kuufamu.",
+    language: "Afaan",
+    captionsNote: "Sagaleen afaanichaa hin jiraanneyyuu barreeffamni ni tura.",
+    noHistory: "Seenaan hafuuraa yookaan dhahannaa meeshaa kana irratti hin kuufamu.",
+    reconnectBanner:
+      "Mirkaneessi furtuu Presage cite. Fireemonni ammayyuu meeshaa kana irratti jiru. Irra deebi'ee wal qunnamsiisaa jira.",
+    sampleCue: "Kun fakkeenya gorsa dubbiiti. Dubbisiisa kaameeraa miti.",
+    sampleButton: "Fakkeenya gorsaa dhaggeeffadhu",
+    gentleStarted: "Yaa'ii laafaa jalqabaa jira, sana booda gara hafuura jahaa daqiiqatti dhiyaata.",
+    rhythmStarted: "Dhahannaa keessan irraa jalqaba, sana booda gara hafuura jahaa daqiiqatti dhiyaata.",
+    markPrompt: "Hafuura salphaa sadii irra Space cuqaasaa.",
+    breathMark: "Hafuura",
+    uneven: "Mallattoonni wal hin simne. Hafuura salphaa sadii irra deebi'aa yaalaa.",
+    calibrating: "Sirreeffamaa jira. Yaa'ichi mallattoo tasgabbaa'aa eega.",
+    waiting: "Mallattoo tasgabbaa'aa eegaa jira.",
+    paused: "Dhaabateera.",
+    inhale: "Fudhadhaa.",
+    exhale: "Baasaa.",
+    hold: "Qabadhaa.",
+    moveCloser: "Xiqqoo dhiyaadhaa.",
+    moveBack: "Xiqqoo duuba deebi'aa.",
+    brighterLight: "Ifa caalu barbaadaa.",
+    softerLight: "Ifni jabaadha. Laafisaa.",
+    holdStill: "Hanga tasgabbaa'utti hin socho'inaa.",
+    ready: "Qophooftaniittu. Yaa'icha hordofaa.",
+    faceCamera: "Fuula keessan gara kaameeraatti godhaa.",
+    onePerson: "Nama tokko qofa haa mul'atu.",
+    lowFps: "Suuraan suutaadha. Eegaa jira.",
+    unstable: "Ammayyuu tasgabbaa'aa jira. Yaa'ichi ni eega.",
+    offline: "Sa'aatii kaameeraa malee. Kaameeraan interneetilleen hin jiru.",
+    reconnecting: "Mirkaneessi furtuu dhaabbate. Irra deebi'aa jira.",
+    reconnected: "Mirkaneessi furtuu deebi'eera.",
+    stopped: "Kaameeraan cufameera.",
+    blocked: "Meeshaan kun tajaajila kallattii banuu hin danda'u.",
+    limited: "Hubannoon kallattii meeshaa kana irratti murtaa'aadha.",
+    inconclusive: "Qophiin amma ifa miti. Kaameeraan cufaadha.",
+    keyRejected: "Furtuun hin fudhatamne. Kaameeraan cufaadha.",
+    credits: "Kirediitiin tajaajila kallattiif hin hafne. Sa'aatiin ammayyuu hojjeta.",
+    configuration: "Mallattoonni jalqabuu hin dandeenye. Mallattoo hafuuraa qofa yaalaa, yookaan sa'aatii fayyadamaa.",
+    cameraUnavailable: "Kaameeraan sun hin banamne. Qindaa'ina keessatti kan biraa filadhaa, yookaan sa'aatii fayyadamaa.",
+    sessionError: "Tajaajilli kallattii dhaabbate. Sa'aatiin ammayyuu hojjeta.",
+    sessionEnded: "Suuraan baay'ee suutaa waan turteef tajaajilli kallattii xumurameera. Qophooftanii irra deebi'aa jalqabaa. Sa'aatiin ammayyuu hojjeta.",
+    prefsCleared: "Filannoon naannoo haqameera.",
+    tideLabel: "Yaa'ii hafuuraa",
+    breathingOnly: "Mallattoonni dhahannaa hin jalqabne. Mallattoo hafuuraa qofa.",
+    limitedContinue: "Hubannoon kallattii asitti murtaa'aadha. Kaameeraan waan hayyamtaniif qofa banama.",
+    keyPlaceholder: "Furtuu maxxansaa",
+    noCameras: "Kaameeraan hin argamne. Sa'aatii fayyadamuu dandeessu.",
+    defaultCamera: "Kaameeraa durtii",
+    timerTitle: "Sa'aatii kaameeraa malee",
+    liveTitle: "Gargaaraa kallattii",
+    countdown: "Sirreeffamaa",
+    disclosures: "Jalqabuu dura",
+    skip: "Gara yaa'ichaa darbi",
+    keyMissing: "Furtuu Presage qindaa'ina keessatti dabaladhaa. Furtuu malee kaameeraan cufaadha.",
+    hintSpace: "Dhaabi yookaan itti fufi",
+    hintMute: "Sagalee cufi yookaan bani",
+    statusCamera: "Kaameeraa",
+    statusTide: "Yaa'ii",
+    statusReady: "Qophaa'e",
+    statusLimited: "Murtaa'aa",
+    statusBlocked: "Cufame",
+    statusUnclear: "Ifa miti",
+    statusOff: "Cufaadha",
+    statusLocked: "Qabame",
+    adultNotice: "Beeksisa ga'eessota 18+",
+    adultConfirm: "Umuriin koo 18 yookaan isaa ol ta'uu nan mirkaneessa.",
+    adultRequired: "Kaameeraan dura umurii keessan 18 yookaan isaa ol ta'uu mirkaneessaa.",
+    sampleReplay: "Sample Replay Mode",
+    sampleReplayNote: "Fakkeenya galmaa'e. Kaameeraan furtuunis hin jiru.",
+  },
+};
+
+/**
+ * @param {unknown} locale
+ * @returns {Locale}
+ */
+export function normalizeLocale(locale) {
+  if (locale === "am" || locale === "om" || locale === "en") return locale;
+  return "en";
+}
+
+/**
+ * @param {unknown} locale
+ * @param {string} key
+ * @returns {string}
+ */
+export function translate(locale, key) {
+  const lang = normalizeLocale(locale);
+  return COPY[lang][key] ?? COPY.en[key] ?? key;
+}
+
+/**
+ * @param {unknown} locale
+ * @returns {string}
+ */
+export function speechLang(locale) {
+  const lang = normalizeLocale(locale);
+  if (lang === "am") return "am-ET";
+  if (lang === "om") return "om-ET";
+  return "en-US";
+}
+
+/**
+ * @param {unknown} locale
+ * @param {number} n
+ * @returns {string}
+ */
+export function formatMark(locale, n) {
+  return `${translate(locale, "breathMark")} ${n} / 3`;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function asText(value) {
+  if (value == null) return "";
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (typeof value === "object") {
+    const named =
+      /** @type {{ name?: unknown, code?: unknown }} */ (value).name ??
+      /** @type {{ code?: unknown }} */ (value).code ??
+      "";
+    return String(named);
+  }
+  return "";
+}
+
+const VALIDATION_CUES = {
+  0: "ready",
+  1: "faceCamera",
+  2: "onePerson",
+  3: "faceCamera",
+  5: "brighterLight",
+  6: "softerLight",
+  7: "moveCloser",
+  10: "holdStill",
+  11: "lowFps",
+  12: "holdStill",
+  13: "moveBack",
+  14: "moveCloser",
+  15: "faceCamera",
+  16: "faceCamera",
+  17: "faceCamera",
+};
+
+/**
+ * Pick a short coach line from a validation code and hint.
+ * Returns a copy key, or null when there is nothing new to say.
+ * @param {unknown} code
+ * @param {unknown} hint
+ * @returns {string | null}
+ */
+export function cueFromValidation(code, hint) {
+  if ((code == null || code === "") && (hint == null || hint === "")) return null;
+  const numeric =
+    typeof code === "number"
+      ? code
+      : typeof code === "string" && /^\d+$/.test(code)
+        ? Number(code)
+        : null;
+  if (numeric != null && Object.prototype.hasOwnProperty.call(VALIDATION_CUES, numeric)) {
+    return VALIDATION_CUES[/** @type {keyof typeof VALIDATION_CUES} */ (numeric)];
+  }
+  if (code === "OK") return "ready";
+  const blob = `${asText(code)} ${asText(hint)}`.toLowerCase();
+  if (!blob.trim()) return null;
+  if (/multiple/.test(blob)) return "onePerson";
+  if (/no[_\s-]?face|face not|no face/.test(blob)) return "faceCamera";
+  if (/too bright|harsh/.test(blob)) return "softerLight";
+  if (/light|dark|illum|bright|exposure/.test(blob)) return "brighterLight";
+  if (/too close|move back|step back/.test(blob)) return "moveBack";
+  if (/closer|distance|too far|chest/.test(blob)) return "moveCloser";
+  if (/frame|fps|slow/.test(blob)) return "lowFps";
+  if (/motion|still|shake|hold|movement/.test(blob)) return "holdStill";
+  if (/\bok\b|good|pass/.test(blob)) return "ready";
+  return null;
+}

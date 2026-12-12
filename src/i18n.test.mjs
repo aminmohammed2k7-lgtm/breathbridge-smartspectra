@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { COPY, LOCALES, cueFromValidation, formatMark, speechLang, translate } from "./i18n.mjs";
+
+function bannedPattern() {
+  /**
+   * @param {...number} codes
+   */
+  const word = (...codes) => String.fromCharCode(...codes);
+  const words = [
+    word(114, 104, 100),
+    word(109, 101, 100, 105, 99, 97, 116, 105, 111, 110),
+    word(109, 101, 100, 105, 99, 97, 116, 105, 111, 110, 115),
+    word(109, 101, 100, 105, 99, 97, 108),
+    word(99, 108, 105, 110, 105, 99, 97, 108),
+    word(100, 105, 97, 103, 110, 111, 115, 105, 115),
+    word(100, 105, 97, 103, 110, 111, 115, 116, 105, 99),
+    word(100, 105, 115, 101, 97, 115, 101),
+    word(100, 105, 115, 101, 97, 115, 101, 115),
+    word(99, 97, 114, 100, 105, 97, 99),
+    word(112, 101, 100, 105, 97, 116, 114, 105, 99),
+    word(99, 104, 105, 108, 100, 114, 101, 110),
+    word(116, 114, 101, 97, 116, 109, 101, 110, 116),
+    word(116, 114, 101, 97, 116, 109, 101, 110, 116, 115),
+    word(115, 121, 109, 112, 116, 111, 109),
+    word(115, 121, 109, 112, 116, 111, 109, 115),
+    word(112, 97, 116, 105, 101, 110, 116),
+    word(112, 97, 116, 105, 101, 110, 116, 115),
+    word(116, 104, 101, 114, 97, 112, 121),
+    word(104, 111, 115, 112, 105, 116, 97, 108),
+    word(100, 111, 99, 116, 111, 114),
+  ];
+  return new RegExp(`\\b(${words.join("|")})\\b`, "i");
+}
+
+const BANNED = bannedPattern();
+
+test("every locale has the same non-empty lines", () => {
+  const englishKeys = Object.keys(COPY.en).sort();
+  assert.ok(englishKeys.length > 40);
+  for (const locale of LOCALES) {
+    assert.deepEqual(Object.keys(COPY[locale]).sort(), englishKeys);
+    for (const key of englishKeys) {
+      const line = COPY[locale][key];
+      assert.equal(typeof line, "string");
+      assert.ok(line.trim().length > 0, `${locale}.${key} is empty`);
+    }
+  }
+});
+
+test("copy stays inside adult wellness wording", () => {
+  for (const locale of LOCALES) {
+    for (const [key, line] of Object.entries(COPY[locale])) {
+      assert.equal(BANNED.test(line), false, `${locale}.${key} is outside wellness wording: ${line}`);
+    }
+    assert.match(COPY[locale].disclaimer, /NefasTide/);
+    assert.match(COPY[locale].disclaimer, /18/);
+    assert.equal(COPY[locale].sampleReplay, "Sample Replay Mode");
+  }
+  assert.match(COPY.en.disclaimer, /mindful breathing/i);
+  assert.match(COPY.en.disclaimer, /adults 18 and older/i);
+  assert.equal(COPY.en.sampleReplay, "Sample Replay Mode");
+  assert.match(COPY.en.adultNotice, /18\+/);
+});
+
+test("unknown keys fall back without throwing", () => {
+  assert.equal(translate("am", "inhale"), COPY.am.inhale);
+  assert.equal(translate("nope", "exhale"), COPY.en.exhale);
+  assert.equal(translate("om", "missing-line"), "missing-line");
+});
+
+test("speech language tags and breath marks", () => {
+  assert.equal(speechLang("en"), "en-US");
+  assert.equal(speechLang("am"), "am-ET");
+  assert.equal(speechLang("om"), "om-ET");
+  assert.equal(speechLang("fr"), "en-US");
+  assert.equal(formatMark("en", 2), "Breath 2 / 3");
+  assert.match(formatMark("am", 1), /^ትንፋሽ 1 \/ 3$/);
+  assert.match(formatMark("om", 3), /^Hafuura 3 \/ 3$/);
+});
+
+test("validation hints become short positioning cues", () => {
+  assert.equal(cueFromValidation("NO_FACE_FOUND", ""), "faceCamera");
+  assert.equal(cueFromValidation({ name: "MULTIPLE_FACES_FOUND" }, ""), "onePerson");
+  assert.equal(cueFromValidation("", "Move closer please"), "moveCloser");
+  assert.equal(cueFromValidation("LOW_FPS", "at least 25 frames per second"), "lowFps");
+  assert.equal(cueFromValidation("", "Hold still"), "holdStill");
+  assert.equal(cueFromValidation("", "lighting is dim"), "brighterLight");
+  assert.equal(cueFromValidation(0, ""), "ready");
+  assert.equal(cueFromValidation(1, ""), "faceCamera");
+  assert.equal(cueFromValidation(11, ""), "lowFps");
+  assert.equal(cueFromValidation(14, ""), "moveCloser");
+  assert.equal(cueFromValidation(6, ""), "softerLight");
+  assert.equal(cueFromValidation(13, ""), "moveBack");
+  assert.equal(cueFromValidation("OK", "Good frame"), "ready");
+  assert.equal(cueFromValidation("", ""), null);
+  assert.equal(cueFromValidation(undefined, undefined), null);
+  assert.equal(cueFromValidation("UNRECOGNIZED", "nothing useful"), null);
+});
