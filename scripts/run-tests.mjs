@@ -10,6 +10,7 @@ const files = [
   "src/stability-gate.test.mjs",
   "src/i18n.test.mjs",
   "src/sample-replay.test.mjs",
+  "src/signal-rate.test.mjs",
   "electron/release-sdk.test.mjs",
 ].map((rel) => join(root, rel));
 

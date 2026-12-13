@@ -120,6 +120,46 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 6. Shutdown calls `destroy()`. If that method is missing, shutdown falls back to `stop()` with a short timeout so the window can close instead of waiting forever.
 7. No cloud LLM and no third-party AI. Cues are written in this repo and spoken by the device. Nothing is sent to an AI service.
 
+<details>
+<summary>End-user terms</summary>
+
+The Presage developer terms govern this companion. Presage gives no warranty for it and accepts no liability for it. Do not reverse engineer the SDK. This companion is not for health decisions. Support goes to the developer.
+
+</details>
+
+## How judges can test
+
+1. Sample Replay Mode. No camera and no API key. The tide, stability pills, language switch, and eyes-closed audio start immediately. The screen is labeled Sample Replay Mode.
+2. Camera-free timer. Space starts a gentle tide. Match my breath uses three taps you choose. Nothing on that screen is a camera reading.
+3. Live mode. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The desktop app opens the camera at 1280x720, 30 fps.
+4. Language. Switch English, Amharic, and Afaan Oromo. Spoken in, hold, and out cues follow the language you picked, in Sample Replay Mode and in the camera-free timer.
+5. Eyes closed. Leave Tide sound on. The inhale tone rises and the exhale tone falls. M mutes the sound. Phase chime is an optional turn cue in Settings.
+6. Keyboard. Space pauses or resumes. M mutes. Esc stops the camera.
+7. Signal rate. During a live session, Settings shows Signal rate. The main process counts metric arrivals over a rolling 3 second window, using a monotonic clock. It is not a guess. Below 15 per second, the existing slow-picture state is shown. Sample Replay Mode does not invent a rate.
+8. Telemetry stays off (`enableTelemetry: false`). Closing the window calls `destroy()`.
+
+## Live validation sessions
+
+These rows are placeholders for real 90 second sessions. Do not treat them as results.
+
+| Condition | Observed signal behavior | Tide behavior | Notes |
+| --- | --- | --- | --- |
+| Even diffuse daylight | to be recorded | to be recorded | to be recorded |
+| Dim indoor light, breathing-only fallback | to be recorded | to be recorded | to be recorded |
+| Talking, or an unstable signal left out | to be recorded | to be recorded | to be recorded |
+| Camera covered, then Esc | to be recorded | to be recorded | to be recorded |
+
+## Signal mapping
+
+| SDK field | App behavior |
+| --- | --- |
+| `breathing.upperTrace` | Peak-to-peak gaps. The tide locks only after several intervals agree. |
+| `breathing.lowerTrace` | Received on device. Not shown as a number. |
+| `breathing.rate` | Shown only when stable is true and confidence is at least 45. Otherwise it stays on settling. |
+| `cardio.pulseRate` | Shown only when stable is true and confidence is at least 40. Otherwise it stays on settling. |
+| `cardio.hrv` | Shown only when stable is true and confidence is at least 50. Otherwise it stays on settling. |
+| `ARTERIAL_PRESSURE_TRACE` (16) | Never requested. |
+
 ## Project layout
 
 - `electron/main.mjs`: window, context isolation, IPC, and the local server the window loads
@@ -127,6 +167,7 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 - `electron/smartspectra-session.mjs`: SDK lifecycle, safe camera selection, no frame storage
 - `src/pacer.mjs`: peak-to-peak period and guided tide
 - `src/stability-gate.mjs`: confidence gates, readiness, camera choice, rejected metrics
+- `src/signal-rate.mjs`: rolling metric arrival rate
 - `src/i18n.mjs`: English, Amharic, and Afaan Oromo copy
 - `src/components/breathbridge/`: the companion interface
 

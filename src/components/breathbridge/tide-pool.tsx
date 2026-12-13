@@ -1,7 +1,8 @@
-import { forwardRef, useId, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef } from "react";
 
 export type TideHandle = {
   setLevel: (swell: number, drift: number, driftEnabled: boolean) => void;
+  setSettle: (progress: number | null) => void;
 };
 
 const WIDTH = 240;
@@ -33,26 +34,67 @@ function wavePath(level: number, drift: number, amplitude: number, waves: number
 
 export const TidePool = forwardRef<
   TideHandle,
-  { resting: boolean; phaseLabel: string; caption: string }
->(function TidePool({ resting, phaseLabel, caption }, ref) {
+  { resting: boolean; phaseLabel: string; caption: string; compact?: boolean }
+>(function TidePool({ resting, phaseLabel, caption, compact = false }, ref) {
   const clipId = `tide-${useId().replace(/:/g, "")}`;
   const back = useRef<SVGPathElement>(null);
+  const offset = useRef<SVGPathElement>(null);
   const mid = useRef<SVGPathElement>(null);
   const front = useRef<SVGPathElement>(null);
   const ring = useRef<SVGCircleElement>(null);
+  const target = useRef({ swell: 0.42, driftEnabled: false });
+  const shown = useRef(0.42);
+  const drift = useRef(0.2);
+  const settle = useRef<number | null>(null);
+  const last = useRef(0);
 
   useImperativeHandle(ref, () => ({
-    setLevel(swell: number, drift: number, driftEnabled: boolean) {
-      const shift = driftEnabled ? drift : 0;
-      const amount = Math.min(1, Math.max(0, swell));
-      back.current?.setAttribute("d", wavePath(Math.max(0.05, amount - 0.14), shift * 0.72 + 0.4, 7, 1.15));
-      mid.current?.setAttribute("d", wavePath(Math.max(0.08, amount - 0.05), shift * 0.9 + 1.1, 9, 1));
-      front.current?.setAttribute("d", wavePath(amount, shift, 6, 1.35));
-      if (ring.current) {
-        ring.current.style.strokeDashoffset = String(RING * (1 - amount));
+    setLevel(swell: number, _drift: number, driftEnabled: boolean) {
+      target.current.swell = Math.min(1, Math.max(0, swell));
+      target.current.driftEnabled = driftEnabled;
+    },
+    setSettle(progress: number | null) {
+      if (progress == null || !Number.isFinite(progress)) {
+        settle.current = null;
+        return;
       }
+      settle.current = Math.min(1, Math.max(0, progress));
     },
   }));
+
+  useEffect(() => {
+    let frame = 0;
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw);
+      const dt = last.current ? Math.min(0.05, (now - last.current) / 1000) : 0.016;
+      last.current = now;
+      const goal = target.current.swell;
+      const before = shown.current;
+      const driftOn = target.current.driftEnabled;
+      if (!driftOn && settle.current == null && Math.abs(before - goal) < 0.0005) return;
+      if (driftOn) {
+        const blend = 1 - Math.exp(-dt / 0.18);
+        shown.current += (goal - shown.current) * blend;
+        drift.current += dt * 0.55;
+      } else {
+        shown.current = goal;
+      }
+      const amount = shown.current;
+      const shift = driftOn ? drift.current : 0;
+      if (driftOn || Math.abs(before - goal) >= 0.0005) {
+        back.current?.setAttribute("d", wavePath(Math.max(0.05, amount - 0.16), shift * 0.7 + 0.4, 7, 1.1));
+        offset.current?.setAttribute("d", wavePath(Math.max(0.08, amount - 0.08), shift * 0.85 + 2.4, 8, 1.25));
+        mid.current?.setAttribute("d", wavePath(Math.max(0.1, amount - 0.02), shift + 1.15, 9, 1));
+        front.current?.setAttribute("d", wavePath(amount, shift * 1.05, 6, 1.35));
+      }
+      if (ring.current) {
+        const ringAmount = settle.current == null ? amount : settle.current;
+        ring.current.style.strokeDashoffset = String(RING * (1 - ringAmount));
+      }
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   return (
     <div className={resting ? "tide-stage tide-rest" : "tide-stage"}>
@@ -78,18 +120,13 @@ export const TidePool = forwardRef<
         />
         <g clipPath={`url(#${clipId})`}>
           <circle cx="120" cy="120" r="100" className="tide-well" />
-          <path ref={back} className="tide-back" d={wavePath(0.28, 0.4, 7, 1.15)} />
-          <path ref={mid} className="tide-mid" d={wavePath(0.36, 1.1, 9, 1)} />
-          <path
-            ref={front}
-            fill={`url(#${clipId}-water)`}
-            d={wavePath(0.42, 0.2, 6, 1.35)}
-          />
+          <path ref={back} className="tide-back" d={wavePath(0.26, 0.4, 7, 1.1)} />
+          <path ref={offset} className="tide-offset" d={wavePath(0.32, 2.4, 8, 1.25)} />
+          <path ref={mid} className="tide-mid" d={wavePath(0.36, 1.15, 9, 1)} />
+          <path ref={front} fill={`url(#${clipId}-water)`} d={wavePath(0.42, 0.2, 6, 1.35)} />
         </g>
       </svg>
-      <p className="phase-readout" aria-live="polite" aria-atomic="true">
-        {phaseLabel}
-      </p>
+      <p className={compact ? "phase-readout phase-readout-compact" : "phase-readout"}>{phaseLabel}</p>
       <p className="phase-caption">{caption}</p>
     </div>
   );

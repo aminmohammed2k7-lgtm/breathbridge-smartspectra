@@ -11,6 +11,7 @@ import {
   settledBreathPeriod,
 } from "@/pacer.mjs";
 import {
+  CALIBRATION_MS,
   calibrationRemaining,
   gatedDisplay,
   normalizeReadiness,
@@ -19,10 +20,11 @@ import {
 import {
   LOCALE_LABELS,
   LOCALES,
+  cueFromValidation,
   formatMark,
+  formatSettle,
   speechLang,
   translate,
-  cueFromValidation,
 } from "@/i18n.mjs";
 import { createTideAudio, type TideAudio } from "@/components/breathbridge/tide-audio";
 import { TidePool, type TideHandle } from "@/components/breathbridge/tide-pool";
@@ -40,6 +42,7 @@ type Prefs = {
   speech: boolean;
   speakTide: boolean;
   sound: boolean;
+  phaseChime: boolean;
   cameraId: string;
   breathingOnly: boolean;
   rememberKey: boolean;
@@ -115,6 +118,10 @@ export function NefasTide() {
   const [speech, setSpeech] = useState(true);
   const [speakTide, setSpeakTide] = useState(false);
   const [sound, setSound] = useState(true);
+  const [phaseChime, setPhaseChime] = useState(true);
+  const [signalHz, setSignalHz] = useState<number | null>(null);
+  const [signalLow, setSignalLow] = useState(false);
+  const [statusNote, setStatusNote] = useState("");
   const [consent, setConsent] = useState(false);
   const [adultOk, setAdultOk] = useState(false);
   const [replayOn, setReplayOn] = useState(false);
@@ -151,6 +158,7 @@ export function NefasTide() {
   const speechRef = useRef(true);
   const speakTideRef = useRef(false);
   const soundRef = useRef(true);
+  const phaseChimeRef = useRef(true);
   const settingsRef = useRef(false);
   const periodRef = useRef(GENTLE_START_PERIOD_MS);
   const anchorRef = useRef(0);
@@ -191,6 +199,7 @@ export function NefasTide() {
   speechRef.current = speech;
   speakTideRef.current = speakTide;
   soundRef.current = sound;
+  phaseChimeRef.current = phaseChime;
   settingsRef.current = settingsOpen;
   reducedRef.current = reduced;
   phaseRef.current = phase;
@@ -233,9 +242,16 @@ export function NefasTide() {
     if (runRef.current === "calibrating") {
       const remaining = calibrationRemaining(calibrationStartRef.current, Date.now(), false);
       const seconds = Math.ceil(remaining / 1000);
+      const progress = 1 - remaining / CALIBRATION_MS;
+      tideRef.current?.setSettle(Math.min(1, Math.max(0, progress)));
+      tideRef.current?.setLevel(0.22, 0, false);
       if (seconds !== lastCountdownRef.current) {
+        const first = lastCountdownRef.current == null;
         lastCountdownRef.current = seconds;
         setCountdown(seconds);
+        if (first || seconds === 0 || seconds % 10 === 0) {
+          setStatusNote(formatSettle(localeRef.current, seconds));
+        }
         if (seconds === 0 && !saidWaitRef.current) {
           saidWaitRef.current = true;
           say("waiting");
@@ -243,6 +259,7 @@ export function NefasTide() {
       }
       return;
     }
+    tideRef.current?.setSettle(null);
     let elapsed = now - anchorRef.current;
     if (elapsed >= periodRef.current) {
       periodRef.current = nextGuidedPeriodMs(periodRef.current);
@@ -257,16 +274,18 @@ export function NefasTide() {
     if (motion.name !== guidePhaseRef.current) {
       guidePhaseRef.current = motion.name;
       setGuidePhase(motion.name);
-      if (soundRef.current && (motion.name === "inhale" || motion.name === "exhale")) {
+      setStatusNote(translate(localeRef.current, motion.name));
+      if (soundRef.current && phaseChimeRef.current && (motion.name === "inhale" || motion.name === "exhale")) {
         audioRef.current?.chime(motion.name === "inhale");
       }
+      const voicePhase =
+        speechRef.current &&
+        (speakTideRef.current || replayOnRef.current || screenRef.current === "timer");
+      if (voicePhase) speakLine(translate(localeRef.current, motion.name), localeRef.current);
     }
     if (step.phase !== phaseRef.current) {
       phaseRef.current = step.phase;
       setPhase(step.phase);
-      if ((speakTideRef.current || replayOnRef.current) && speechRef.current) {
-        speakLine(translate(localeRef.current, step.phase), localeRef.current);
-      }
     }
     const bpm = breathsPerMin(periodRef.current);
     if (bpm != null) {
@@ -310,6 +329,8 @@ export function NefasTide() {
     setMetrics({ pulse: null, breathingRate: null, hrv: null });
     setTideLocked(false);
     setReadiness("");
+    setSignalHz(null);
+    setSignalLow(false);
     setGuidePhase("inhale");
     guidePhaseRef.current = "inhale";
     setCoach("");
@@ -458,6 +479,8 @@ export function NefasTide() {
     setMetrics({ pulse: null, breathingRate: null, hrv: null });
     setTideLocked(false);
     setReadiness("");
+    setSignalHz(null);
+    setSignalLow(false);
     setPhase("inhale");
     setGuidePhase("inhale");
     say("sampleReplay");
@@ -501,6 +524,8 @@ export function NefasTide() {
     setCountdown(null);
     setTideLocked(false);
     setReadiness("");
+    setSignalHz(null);
+    setSignalLow(false);
     const ready = await bridge.checkReadiness({ apiKey, breathingOnly });
     if (gen !== genRef.current) return;
     if (ready.message === "key-missing") {
@@ -559,6 +584,7 @@ export function NefasTide() {
     if (typeof stored.speech === "boolean") setSpeech(stored.speech);
     if (typeof stored.speakTide === "boolean") setSpeakTide(stored.speakTide);
     if (typeof stored.sound === "boolean") setSound(stored.sound);
+    if (typeof stored.phaseChime === "boolean") setPhaseChime(stored.phaseChime);
     if (typeof stored.cameraId === "string") setCameraId(stored.cameraId);
     if (typeof stored.breathingOnly === "boolean") setBreathingOnly(stored.breathingOnly);
     if (typeof stored.rememberKey === "boolean") setRememberKey(stored.rememberKey);
@@ -583,6 +609,7 @@ export function NefasTide() {
       speech,
       speakTide,
       sound,
+      phaseChime,
       cameraId,
       breathingOnly,
       rememberKey,
@@ -593,7 +620,7 @@ export function NefasTide() {
     } catch {
       /* storage unavailable */
     }
-  }, [apiKey, breathingOnly, cameraId, locale, prefsReady, rememberKey, sound, speakTide, speech]);
+  }, [apiKey, breathingOnly, cameraId, locale, phaseChime, prefsReady, rememberKey, sound, speakTide, speech]);
 
   useEffect(() => {
     const bridge = window.breathbridge;
@@ -605,6 +632,13 @@ export function NefasTide() {
       }
       if (event.type === "preview") {
         if (event.dataUrl.startsWith("data:image/") && event.dataUrl.length < 200_000) setPreview(event.dataUrl);
+        return;
+      }
+      if (event.type === "signal-rate") {
+        if (replayOnRef.current) return;
+        setSignalHz(typeof event.hz === "number" ? event.hz : null);
+        setSignalLow(event.low);
+        if (event.low) setStatusNote(translate(localeRef.current, "lowFps"));
         return;
       }
       if (event.type === "readiness") {
@@ -749,6 +783,7 @@ export function NefasTide() {
     setSpeech(true);
     setSpeakTide(false);
     setSound(true);
+    setPhaseChime(true);
     setApiKey("");
     setRememberKey(false);
     setCameraId("");
@@ -768,7 +803,7 @@ export function NefasTide() {
   const phaseLabel = !inSession
     ? translate(locale, "waitingTide")
     : run === "calibrating" && countdown != null
-      ? String(countdown)
+      ? formatSettle(locale, countdown)
       : run === "guiding"
         ? translate(locale, guidePhase)
         : run === "paused"
@@ -782,7 +817,7 @@ export function NefasTide() {
     : !inSession
       ? ""
       : run === "calibrating"
-        ? translate(locale, "countdown")
+        ? banner
         : run === "guiding"
           ? pace
           : banner;
@@ -806,7 +841,7 @@ export function NefasTide() {
         {coach}
       </p>
       <p className="sr-only" aria-live="polite">
-        {banner || pace}
+        {statusNote}
       </p>
       <a
         href="#content"
@@ -947,7 +982,13 @@ export function NefasTide() {
                   replayOn ? "sampleReplay" : screen === "live" ? "liveTitle" : "timerTitle",
                 )}
               </h1>
-              <TidePool ref={tideRef} resting={run !== "guiding"} phaseLabel={phaseLabel} caption={phaseCaption} />
+              <TidePool
+                ref={tideRef}
+                resting={run !== "guiding"}
+                compact={run === "calibrating"}
+                phaseLabel={phaseLabel}
+                caption={phaseCaption}
+              />
               <div
                 className="sr-only"
                 role="meter"
@@ -983,6 +1024,13 @@ export function NefasTide() {
                     tone={metrics.hrv == null ? "wait" : "steady"}
                   />
                 </div>
+              ) : null}
+              {screen === "live" && !replayOn ? (
+                <p className="text-sm leading-relaxed text-mist tabular-nums">
+                  {translate(locale, "signalRate")}:{" "}
+                  {signalHz == null ? translate(locale, "signalRateIdle") : `${signalHz.toFixed(1)} / s`}
+                  {signalLow ? ` ${translate(locale, "lowFps")}` : ""}
+                </p>
               ) : null}
               {screen === "live" && !replayOn && preview ? (
                 <img
@@ -1151,7 +1199,27 @@ export function NefasTide() {
                 />
                 <span>{translate(locale, "sound")}</span>
               </label>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-5 accent-sand"
+                  checked={phaseChime}
+                  onChange={(event) => setPhaseChime(event.target.checked)}
+                />
+                <span>{translate(locale, "phaseChime")}</span>
+              </label>
               <p className="text-sm leading-relaxed text-mist">{translate(locale, "captionsNote")}</p>
+            </section>
+            <section className="settings-section" aria-labelledby="rate-heading">
+              <h3 id="rate-heading">{translate(locale, "signalRate")}</h3>
+              <p className="text-sm leading-relaxed text-foam tabular-nums">
+                {replayOn || signalHz == null
+                  ? translate(locale, "signalRateIdle")
+                  : `${signalHz.toFixed(1)} / s`}
+              </p>
+              {signalLow && !replayOn ? (
+                <p className="text-sm leading-relaxed text-mist">{translate(locale, "lowFps")}</p>
+              ) : null}
             </section>
             <section className="settings-section" aria-labelledby="session-heading">
               <h3 id="session-heading">{translate(locale, "liveTitle")}</h3>

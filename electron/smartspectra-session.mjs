@@ -4,6 +4,7 @@ import {
   normalizeReadiness,
   selectCamera,
 } from "../src/stability-gate.mjs";
+import { SIGNAL_WINDOW_NS, signalRateLow, signalRateOrIdle } from "../src/signal-rate.mjs";
 
 let sdk = null;
 let sender = null;
@@ -15,6 +16,56 @@ let sdkLive = false;
 let liveOpts = { apiKey: "", cameraId: "", breathingOnly: false };
 let chain = Promise.resolve();
 let probing = false;
+/** @type {bigint[]} */
+let signalStamps = [];
+let signalStarted = 0n;
+let signalLow = false;
+let lastRateEmit = 0n;
+let rateTimer = null;
+
+function resetSignalClock() {
+  signalStamps = [];
+  signalStarted = 0n;
+  signalLow = false;
+  lastRateEmit = 0n;
+  if (rateTimer) clearInterval(rateTimer);
+  rateTimer = null;
+}
+
+function publishSignal(now) {
+  const hz = signalRateOrIdle(signalStamps, now, signalStarted);
+  const low = signalRateLow(hz);
+  if (low && !signalLow) {
+    signalLow = true;
+    send({ type: "status", status: "low-fps" });
+  } else if (hz != null && !low) {
+    signalLow = false;
+  }
+  if (lastRateEmit !== 0n && now - lastRateEmit < 250_000_000n) return;
+  lastRateEmit = now;
+  send({ type: "signal-rate", hz, low });
+}
+
+function noteSignalFrame() {
+  const now = process.hrtime.bigint();
+  if (signalStarted === 0n) signalStarted = now;
+  signalStamps.push(now);
+  const start = now - SIGNAL_WINDOW_NS;
+  while (signalStamps.length > 0 && signalStamps[0] <= start) signalStamps.shift();
+  publishSignal(now);
+}
+
+function armSignalWatch() {
+  if (rateTimer) return;
+  if (signalStarted === 0n) signalStarted = process.hrtime.bigint();
+  rateTimer = setInterval(() => {
+    if (!sdkLive) return;
+    const now = process.hrtime.bigint();
+    const start = now - SIGNAL_WINDOW_NS;
+    while (signalStamps.length > 0 && signalStamps[0] <= start) signalStamps.shift();
+    publishSignal(now);
+  }, 500);
+}
 
 function exclusive(task) {
   const run = chain.then(task, task);
@@ -297,6 +348,7 @@ function wire(instance, decodeMetrics) {
     }
     const frame = plainMetrics(decoded);
     if (!frame) return;
+    noteSignalFrame();
     send({ type: "metrics", frame, timestampUs: Number(timestampUs) || 0 });
   });
   let lastPreview = 0;
@@ -511,6 +563,7 @@ async function openSession(apiKey, cameraId, breathingOnly) {
     return { ok: false, message: "stopped" };
   }
   send({ type: "status", status: "running" });
+  armSignalWatch();
   return { ok: true };
 }
 
@@ -527,6 +580,7 @@ export function stopLive(opts = {}) {
 async function stopLiveUnlocked(opts = {}) {
   generation += 1;
   clearRetry();
+  resetSignalClock();
   const current = sdk;
   sdk = null;
   sdkLive = false;

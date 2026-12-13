@@ -2,6 +2,7 @@ export type BridgeEvent =
   | { type: "validation"; code: string | number; timestampUs: number; hint: string }
   | { type: "readiness"; verdict: string }
   | { type: "metrics"; frame: unknown; timestampUs: number }
+  | { type: "signal-rate"; hz: number | null; low: boolean }
   | { type: "status"; status: string }
   | { type: "preview"; dataUrl: string }
   | { type: "stopped" };

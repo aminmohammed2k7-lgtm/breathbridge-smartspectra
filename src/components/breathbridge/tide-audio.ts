@@ -51,7 +51,6 @@ export function createTideAudio(): TideAudio {
     noise.start();
     osc.start();
 
-    let last = 0;
     let closed = false;
 
     return {
@@ -61,18 +60,12 @@ export function createTideAudio(): TideAudio {
       setSwell(swell: number) {
         if (closed) return;
         const amount = Math.min(1, Math.max(0, swell));
-        const nowMs = performance.now();
-        if (amount !== 0 && nowMs - last < 80) return;
-        last = nowMs;
         const now = ctx.currentTime;
-        noiseGain.gain.cancelScheduledValues(now);
-        noiseGain.gain.linearRampToValueAtTime(amount * 0.35, now + 0.12);
-        filter.frequency.cancelScheduledValues(now);
-        filter.frequency.linearRampToValueAtTime(240 + amount * 380, now + 0.12);
-        oscGain.gain.cancelScheduledValues(now);
-        oscGain.gain.linearRampToValueAtTime(amount * 0.045, now + 0.12);
-        osc.frequency.cancelScheduledValues(now);
-        osc.frequency.linearRampToValueAtTime(92 + amount * 28, now + 0.18);
+        const pitch = 128 + amount * 128;
+        osc.frequency.setTargetAtTime(pitch, now, 0.09);
+        oscGain.gain.setTargetAtTime(0.01 + amount * 0.055, now, 0.07);
+        noiseGain.gain.setTargetAtTime(0.02 + amount * 0.1, now, 0.12);
+        filter.frequency.setTargetAtTime(180 + amount * 460, now, 0.1);
       },
       chime(high: boolean) {
         if (closed || ctx.state !== "running") return;
@@ -80,14 +73,14 @@ export function createTideAudio(): TideAudio {
         const tone = ctx.createOscillator();
         const gain = ctx.createGain();
         tone.type = "sine";
-        tone.frequency.value = high ? 392 : 311;
+        tone.frequency.setValueAtTime(high ? 523.25 : 349.23, now);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.045, now + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+        gain.gain.exponentialRampToValueAtTime(0.028, now + 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
         tone.connect(gain);
         gain.connect(master);
         tone.start(now);
-        tone.stop(now + 0.46);
+        tone.stop(now + 0.58);
       },
       stop() {
         if (closed) return;

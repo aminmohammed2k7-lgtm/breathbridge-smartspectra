@@ -126,6 +126,10 @@ export const COPY = {
     adultRequired: "Confirm you are 18 or older before the camera can open.",
     sampleReplay: "Sample Replay Mode",
     sampleReplayNote: "Recorded sample. No camera and no API key.",
+    settlingLeft: "Settling, about {n} s left",
+    signalRate: "Signal rate",
+    signalRateIdle: "No live signal yet",
+    phaseChime: "Phase chime",
   },
   am: {
     tagline: "ያለ እይታ የሚመራ ትንፋሽ",
@@ -238,6 +242,10 @@ export const COPY = {
     adultRequired: "ካሜራው ከመከፈቱ በፊት ዕድሜዎ 18 ወይም ከዚያ በላይ መሆኑን ያረጋግጡ።",
     sampleReplay: "Sample Replay Mode",
     sampleReplayNote: "የተቀዳ ናሙና። ካሜራም ቁልፍም የለም።",
+    settlingLeft: "እየተስተካከለ፣ ወደ {n} ሰከንድ ቀርቷል",
+    signalRate: "የምልክት ፍጥነት",
+    signalRateIdle: "ቀጥታ ምልክት እስካሁን የለም",
+    phaseChime: "የደረጃ ጥሪ",
   },
   om: {
     tagline: "Hafuura ija malee qajeelfame",
@@ -352,6 +360,10 @@ export const COPY = {
     adultRequired: "Kaameeraan dura umurii keessan 18 yookaan isaa ol ta'uu mirkaneessaa.",
     sampleReplay: "Sample Replay Mode",
     sampleReplayNote: "Fakkeenya galmaa'e. Kaameeraan furtuunis hin jiru.",
+    settlingLeft: "Sirreeffamaa, sekondii {n} hafe",
+    signalRate: "Saffisa mallattoo",
+    signalRateIdle: "Mallattoon kallattii ammatti hin jiru",
+    phaseChime: "Sagalee sararaa",
   },
 };
 
@@ -372,6 +384,16 @@ export function normalizeLocale(locale) {
 export function translate(locale, key) {
   const lang = normalizeLocale(locale);
   return COPY[lang][key] ?? COPY.en[key] ?? key;
+}
+
+/**
+ * @param {unknown} locale
+ * @param {unknown} seconds
+ */
+export function formatSettle(locale, seconds) {
+  const n = Math.max(0, Math.round(Number(seconds)));
+  const safe = Number.isFinite(n) ? n : 0;
+  return translate(locale, "settlingLeft").replaceAll("{n}", String(safe));
 }
 
 /**
