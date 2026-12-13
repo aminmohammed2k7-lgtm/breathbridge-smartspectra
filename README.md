@@ -1,6 +1,6 @@
 # NefasTide
 
-NefasTide is a desktop companion for mindful breathing, for adults 18 and older. It speaks and shows captions in English, Amharic, and Afaan Oromo. It is an everyday calm and accessibility tool. The app is NefasTide. The GitHub repository name stays breathbridge-smartspectra.
+NefasTide is a desktop companion for mindful breathing, for adults 18 and older. It speaks and shows captions in English, Amharic, and Afaan Oromo. It is an everyday calm and accessibility tool. The app is NefasTide.
 
 ![Guided breathing tide](screenshots/tide-guiding.png)
 
@@ -33,7 +33,7 @@ Choose Sample Replay Mode. The badge stays on the screen the whole time that sam
 cp .env.example .env
 ```
 
-Put your Presage key in `.env` as `SMARTSPECTRA_API_KEY`, or paste it in Settings. Confirm you are 18 or older, agree to the camera, then choose Live companion. Pulse waits 12 seconds, breathing rate waits 30 seconds, and rhythm variation waits 60 seconds. Each pill counts that wait down. Talking, or an unstable signal, hides the number.
+Put your Presage key in `.env` as `SMARTSPECTRA_API_KEY`, or paste it in Settings. Confirm you are 18 or older, agree to the camera, then choose Live companion. Pulse waits 12 seconds, breathing rate waits 30 seconds, and heart rhythm variation (HRV) waits 60 seconds. Each pill counts that wait down. Talking, or an unstable signal, hides the number.
 
 ## Setup
 
@@ -53,9 +53,9 @@ Run `npm -v` before `npm install`. Current npm can skip dependency install scrip
 
 The window is Electron because the SmartSpectra SDK has to open the camera from a Node main process. A browser page cannot load that native runtime. The page only draws the tide and the captions. Measurements stay in the main process and reach the window over IPC, with context isolation on.
 
-- `npm start` opens the Electron window and starts this app's own server on 127.0.0.1. It does not attach to whatever else might already be listening on port 8080. Closing the window stops that server, including on Windows.
+- `npm start` opens the Electron window and serves the built companion on 127.0.0.1. If a build is missing, it builds first. It does not attach to whatever else might already be listening. The page is the production bundle, so the window does not need `unsafe-eval`. Closing the window stops that server, including on Windows. On macOS, opening the app again from the dock starts a fresh server instead of reloading a port that already stopped.
 - `npm test` runs the pacer, stability gate, and language unit tests. It needs no API key and no camera.
-- `npm run dev` serves the same companion on 127.0.0.1:8080 for the camera-free timer.
+- `npm run dev` serves the same companion on 127.0.0.1:8080 for the camera-free timer, using the dev server.
 
 You can also paste the API key in Settings. It stays on this device. Leave "Remember the key on this device" off if you do not want it stored. Delete local preferences removes the remembered key, language, speech, sound, and camera choice.
 
@@ -105,13 +105,13 @@ A live number is shown only when that signal is `stable === true` and confidence
 
 - pulse 40
 - breathing rate 45
-- rhythm variation (HRV) 50
+- heart rhythm variation (HRV) 50
 
-Pulse and rhythm variation update on their own, whenever each one is stable. They do not have to be stable in the same frame as breathing. HRV in particular arrives slowly, so tying the tide to all three made the guide flicker and, in breathing-only mode, never lock.
+Pulse and heart rhythm variation (HRV) update on their own, whenever each one is stable. They do not have to be stable in the same frame as breathing. HRV in particular arrives slowly, so tying the tide to all three made the guide flicker and, in breathing-only mode, never lock.
 
 The tide locks from the breathing signal alone, and only after several peak-to-peak intervals agree. One interval is not enough. The period is the gap on the upper trace, so a constant pipeline delay does not lengthen it. Until then you see a real settling countdown (30 seconds) and the words "Settling". The countdown ending does not unlock the tide by itself. Poor light or a low frame rate never becomes a fake reading. If a number was showing and that signal then sends nothing new for a few seconds, the pill turns grey and says it is not fresh.
 
-`checkDeviceReadiness()` is shown as Ready, Limited, Blocked, or Inconclusive. Blocked and Inconclusive leave the camera off.
+`checkDeviceReadiness()` is shown as Ready, Limited, Blocked, or Inconclusive. A live session reports that same check, or the last real verdict. It never invents Ready. Blocked and Inconclusive leave the camera off.
 
 Positioning cues come from `validationStatus(code, timestampUs, hint)` and are spoken, with captions, in the language you picked.
 
@@ -131,12 +131,19 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 ## Consent and data handling
 
-1. Adults 18 and older only. The camera stays off until you confirm your age and agree for this session. Neither choice is remembered.
-2. NefasTide is a non-medical wellness tool for mindful breathing. It is not for diagnosis or treatment.
-3. Camera frames are processed on this device for breathing, pulse, and breathing variability only. They are not saved and not uploaded. The small preview on screen stays in memory for the session and is dropped when the camera stops.
-4. `enableTelemetry: false`. No cloud video storage. Live mode still calls Presage to check the key and count credits. Sample Replay Mode and the camera-free timer do not.
-5. You can stop the camera at any time. Esc turns it off immediately.
-6. Live Camera and Sample Replay Mode stay separate. Sample Replay Mode never opens the camera and never needs a key. The header badge names the mode you are in.
+NefasTide is a non-medical wellness tool for mindful breathing. It is not for diagnosis or treatment. Adults 18 and older only.
+
+| Topic | What NefasTide does |
+| --- | --- |
+| Camera consent | The camera stays off until you confirm you are 18 or older and agree for this session. Neither choice is remembered. Esc turns the camera off immediately. |
+| Local frame processing | Frames are processed on this device for breathing, pulse, and heart rhythm variation (HRV) only. They are not saved and not uploaded. The small preview stays in memory for the session and is dropped when the camera stops. |
+| Storage and retention | Vitals stay in memory for the session only. No breathing or pulse history is kept. An API key is stored only if you turn on Remember the key on this device. |
+| Deletion | Delete local preferences removes the remembered key, language, speech, sound, and camera choice. |
+| Sharing and network | Live mode calls Presage over authenticated TLS only to check the API key and count credits. Nothing else is shared. Sample Replay Mode and the camera-free timer do not use the network. |
+| SDK telemetry | `enableTelemetry: false`. That turns off the SDK telemetry that is on by default. No cloud video storage. |
+| Optional AI services | None. Cues are written in this app and spoken on this device with the operating system Web Speech API. |
+
+Live Camera and Sample Replay Mode stay separate. Sample Replay Mode never opens the camera and never needs a key. The header badge names the mode you are in.
 
 Closing the window calls `destroy()`. If that method is missing, shutdown falls back to `stop()` with a short timeout so the window can close instead of waiting forever.
 
@@ -149,7 +156,7 @@ The Presage developer terms govern this companion. Presage gives no warranty for
 
 ## How Judges Can Test (2 Paths: Instant Sample Replay vs Live Camera)
 
-Path 1, Instant Sample Replay. Press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode. For a few seconds the badge says "Center face in soft light" and the metric pills count down instead of showing numbers. Pulse can appear after 12 seconds, breathing rate after 30 seconds, and breathing variability after 60 seconds. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. If a shown number then gets no fresh sample for a few seconds, that pill turns grey and says it is not fresh. The audio pacer rises on the inhale, holds, and falls on the exhale, with spoken in, hold, and out cues. M mutes the tone. L cycles English, Amharic, and Afaan Oromo.
+Path 1, Instant Sample Replay. Press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode in English, and the same idea in Amharic or Afaan Oromo. For a few seconds the badge says "Center face in soft light" and the metric pills count down instead of showing numbers. Pulse can appear after 12 seconds, breathing rate after 30 seconds, and heart rhythm variation (HRV) after 60 seconds. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. If a shown number then gets no fresh sample for a few seconds, that pill turns grey and says it is not fresh. The audio pacer rises on the inhale, holds, and falls on the exhale, with spoken in, hold, and out cues. Those three parts come from one phase clock. M mutes the tone. L cycles English, Amharic, and Afaan Oromo.
 
 Path 2, Live Camera. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The header says Live Camera. The desktop app opens the camera at 1280x720, 30 fps. The same warm-up pills, framing pauses, and stale greying apply to the real sensor. Esc stops the camera at once. Close your eyes and follow the tone: it rises, holds, then falls. Spoken cues match those three parts when speech is left on.
 
@@ -158,18 +165,20 @@ Also:
 - Space starts, pauses, or resumes. The shortcut bar at the bottom lists Space, R, M, and L.
 - Spoken cues follow the language you picked, including "Center face in soft light" and "Breathing signal locked".
 - If the system asks for reduced motion, the tide becomes a quiet progress bar. The level still follows the breath.
-- Signal rate is in Settings during a live session. It is measured, not guessed. Telemetry stays off. Closing the window calls `destroy()`.
+- Metric cadence is in Settings during a live session. It counts metric packets, not camera frames, and it is measured, not guessed. A slow picture is a separate note, from `frameSentThrough`, when camera frames fall below 25 per second. Telemetry stays off. Closing the window calls `destroy()`.
 
 ## Live validation sessions
 
-These rows are placeholders for real 90 second sessions. Do not treat them as results.
+These four rows need a real 90 second SmartSpectra camera session. They are pending. No lock time, signal rate, or stop time is filled in, because none has been measured yet. Do not treat them as results.
 
 | Condition | Observed signal behavior | Tide behavior | Notes |
 | --- | --- | --- | --- |
-| Even diffuse daylight | to be recorded | to be recorded | to be recorded |
-| Dim indoor light, breathing-only fallback | to be recorded | to be recorded | to be recorded |
-| Talking, or an unstable signal left out | to be recorded | to be recorded | to be recorded |
-| Camera covered, then Esc | to be recorded | to be recorded | to be recorded |
+| Even diffuse daylight | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
+| Dim indoor light, breathing-only fallback | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
+| Talking, or an unstable signal left out | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
+| Camera covered, then Esc | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
+
+Screenshots of Sample Replay Mode and the 18+ consent gate, and a live camera demo video, are also pending until they are captured from a real run. The pictures already in this file are the guided tide, settings, and Amharic layout only.
 
 ## Signal mapping
 
@@ -179,17 +188,17 @@ These rows are placeholders for real 90 second sessions. Do not treat them as re
 | `breathing.lowerTrace` | Received on device. Not shown as a number. |
 | `breathing.rate` | Shown only when stable is true and confidence is at least 45. Otherwise it stays on settling. |
 | `cardio.pulseRate` | Shown only when stable is true and confidence is at least 40. Otherwise it stays on settling. |
-| `cardio.hrv` | Shown only when stable is true and confidence is at least 50. Otherwise it stays on settling. |
+| `cardio.hrv` | Shown as heart rhythm variation (HRV) only when stable is true and confidence is at least 50. Otherwise it stays on settling. |
 | `ARTERIAL_PRESSURE_TRACE` (16) | Never requested. |
 
 ## Project layout
 
 - `electron/main.mjs`: window, context isolation, IPC, and the local server the window loads
-- `electron/preload.cjs`: desktop bridge on `window.nefastide`
+- `electron/preload.cjs`: desktop bridge on `window.nefastide`, IPC channels `nefastide:*`
 - `electron/smartspectra-session.mjs`: SDK lifecycle, safe camera selection, no frame storage
-- `src/pacer.mjs`: peak-to-peak period and guided tide
+- `src/pacer.mjs`: peak-to-peak period and the inhale, hold, and exhale clock
 - `src/stability-gate.mjs`: confidence gates, readiness, camera choice, rejected metrics
-- `src/signal-rate.mjs`: rolling metric arrival rate
+- `src/signal-rate.mjs`: metric cadence and camera frame rate, kept separate
 - `src/vital-gate.mjs`: per-signal warm-up, talking hide, and staleness
 - `src/i18n.mjs`: English, Amharic, and Afaan Oromo copy
 - `src/components/nefastide/`: the companion interface
