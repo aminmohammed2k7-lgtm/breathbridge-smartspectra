@@ -858,20 +858,26 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     const bridge = window.nefastide;
     if (!bridge?.describeSdk) return;
     setSdkBusy(true);
-    const info = await bridge.describeSdk();
-    setSdkInfo(info);
-    setSdkBusy(false);
+    try {
+      const info = await bridge.describeSdk();
+      setSdkInfo(info);
+    } finally {
+      setSdkBusy(false);
+    }
   }, []);
 
   const probeReady = useCallback(async () => {
     const bridge = window.nefastide;
     if (!bridge?.isDesktop) return;
     setSdkBusy(true);
-    const ready = await bridge.checkReadiness({ apiKey, breathingOnly });
-    setReadiness(normalizeReadiness(ready.verdict));
-    setReadinessNote(typeof ready.reason === "string" ? ready.reason : "");
-    setSdkBusy(false);
-    if (ready.message === "key-missing") say("keyMissing");
+    try {
+      const ready = await bridge.checkReadiness({ apiKey, breathingOnly });
+      setReadiness(normalizeReadiness(ready.verdict));
+      setReadinessNote(typeof ready.reason === "string" ? ready.reason : "");
+      if (ready.message === "key-missing") say("keyMissing");
+    } finally {
+      setSdkBusy(false);
+    }
   }, [apiKey, breathingOnly, say]);
 
   const onSpace = useCallback(() => {
@@ -1019,10 +1025,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         if (replayOnRef.current) return;
         setSignalHz(typeof event.hz === "number" ? event.hz : null);
         setSignalLow(event.low);
-        if (event.low) {
-          setStatusNote(translate(localeRef.current, "metricSlow"));
-          apiRef.current.cueStatus("signalPaused");
-        }
+        if (event.low) apiRef.current.cueStatus(fileOnRef.current ? "fileSignal" : "metricSlow");
         return;
       }
       if (event.type === "readiness") {
@@ -1052,8 +1055,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           const softKey = STATUS_KEY[event.status];
           if (softKey) {
             setBanner(translate(localeRef.current, softKey));
-            if (event.status === "low-fps") apiRef.current.cueStatus("signalPaused", true);
-            else apiRef.current.say(softKey);
+            if (event.status === "low-fps") {
+              apiRef.current.cueStatus(fileOnRef.current ? "fileSignal" : "signalPaused", true);
+            } else apiRef.current.say(softKey);
           }
           return;
         }
@@ -1326,8 +1330,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const hrvStale = hrvShown.show && metricStale(seenAt.hrv, nowMs);
   useEffect(() => {
     if (screen !== "live") return;
-    if (breathStale || pulseStale || hrvStale) cueStatus("signalPaused");
-  }, [breathStale, cueStatus, hrvStale, pulseStale, screen]);
+    if (breathStale || pulseStale || hrvStale) cueStatus(fileOn && !replayOn ? "fileSignal" : "signalPaused");
+  }, [breathStale, cueStatus, fileOn, hrvStale, pulseStale, replayOn, screen]);
   const vitalTone = (shown: boolean, stale: boolean): "steady" | "wait" | "stale" => {
     if (!shown || paused) return "wait";
     return stale ? "stale" : "steady";
@@ -1337,13 +1341,16 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     if (gate.remainingSec > 0) return translate(locale, "warmingUp");
     return translate(locale, "settling");
   };
-  const warmDetail = (gate: { show: boolean; remainingSec: number }, stale: boolean, extra = "") => {
+  const warmDetail = (gate: { show: boolean; remainingSec: number }, stale: boolean, extra = "", fromFile = false) => {
     if (stale) return translate(locale, "stale");
     if (extra) return extra;
     if (replayOn && gate.show) return translate(locale, "scriptedValue");
+    if (fromFile) return translate(locale, "fileValue");
     if (gate.remainingSec > 0) return formatWarm(locale, gate.remainingSec);
     return "";
   };
+  const numberOn = (gate: { show: boolean }, value: number | null) =>
+    gate.show && value != null && value > 0 && !paused;
   const cameraValue =
     readiness === "Ready"
       ? translate(locale, "statusReady")
@@ -1676,19 +1683,20 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                       breathShown,
                       breathStale,
                       tideLocked && breathShown.show && !paused ? translate(locale, "breathLocked") : "",
+                      fileOn && numberOn(breathShown, metrics.breathingRate),
                     )}
                     tone={vitalTone(breathShown.show, breathStale)}
                   />
                   <StatusPill
                     label={translate(locale, "pulseWindow")}
                     value={vitalText(pulseShown, metrics.pulse)}
-                    detail={warmDetail(pulseShown, pulseStale)}
+                    detail={warmDetail(pulseShown, pulseStale, "", fileOn && numberOn(pulseShown, metrics.pulse))}
                     tone={vitalTone(pulseShown.show, pulseStale)}
                   />
                   <StatusPill
                     label={translate(locale, "hrvWindow")}
                     value={vitalText(hrvShown, metrics.hrv)}
-                    detail={warmDetail(hrvShown, hrvStale)}
+                    detail={warmDetail(hrvShown, hrvStale, "", fileOn && numberOn(hrvShown, metrics.hrv))}
                     tone={vitalTone(hrvShown.show, hrvStale)}
                   />
                 </div>
@@ -1722,11 +1730,14 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 </p>
               ) : null}
               {screen === "live" && !replayOn ? (
-                <p className="text-sm leading-relaxed text-mist tabular-nums">
-                  {translate(locale, "signalRate")}:{" "}
-                  {signalHz == null ? translate(locale, "signalRateIdle") : `${signalHz.toFixed(1)} / s`}
-                  {signalLow ? ` ${translate(locale, "metricSlow")}` : ""}
-                </p>
+                <>
+                  <p className="text-sm leading-relaxed text-mist tabular-nums">
+                    {translate(locale, "signalRate")}:{" "}
+                    {signalHz == null ? translate(locale, "signalRateIdle") : `${signalHz.toFixed(1)} / s`}
+                    {signalLow ? ` ${translate(locale, "metricSlow")}` : ""}
+                  </p>
+                  <p className="max-w-md text-sm leading-relaxed text-mist">{translate(locale, "signalRateNote")}</p>
+                </>
               ) : null}
               {screen === "live" && !replayOn && sdkInfo?.ok && sdkInfo.version ? (
                 <p className="text-sm leading-relaxed text-mist">
@@ -2002,6 +2013,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             </section>
             <section className="settings-section" aria-labelledby="rate-heading">
               <h3 id="rate-heading">{translate(locale, "signalRate")}</h3>
+              <p className="text-sm leading-relaxed text-mist">{translate(locale, "signalRateNote")}</p>
               <p className="text-sm leading-relaxed text-foam tabular-nums">
                 {replayOn || signalHz == null
                   ? translate(locale, "signalRateIdle")
