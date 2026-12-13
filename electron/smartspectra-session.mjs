@@ -5,6 +5,14 @@ import {
   selectCamera,
 } from "../src/stability-gate.mjs";
 import { CAMERA_FRAME_HZ, SIGNAL_WINDOW_NS, signalRateLow, signalRateOrIdle } from "../src/signal-rate.mjs";
+import {
+  breathingFallback,
+  frameToRgba,
+  handleSdkError,
+  isDecoderMissing,
+  reconnectPlan,
+  requireDecoder,
+} from "./session-policy.mjs";
 
 let sdk = null;
 let sender = null;
@@ -13,7 +21,7 @@ let retryCount = 0;
 let breathingOnlyRetryUsed = false;
 let generation = 0;
 let sdkLive = false;
-let liveOpts = { apiKey: "", cameraId: "", breathingOnly: false };
+let liveOpts = { apiKey: "", cameraId: "", breathingOnly: false, showPreview: false };
 let chain = Promise.resolve();
 let probing = false;
 let lastVerdict = "";
@@ -199,24 +207,32 @@ function latestTalking(face) {
 /**
  * @param {string} passed
  */
-function resolveKey(passed) {
+function resolveKey(passed, saved = "") {
   const fromSettings = typeof passed === "string" ? passed.trim() : "";
   if (fromSettings) return fromSettings;
+  const fromVault = typeof saved === "string" ? saved.trim() : "";
+  if (fromVault) return fromVault;
   return String(process.env.SMARTSPECTRA_API_KEY ?? "").trim();
 }
 
-async function loadSdk() {
-  const sdkMod = await import("@smartspectra/node-sdk");
+async function loadSdkModule() {
+  return import("@smartspectra/node-sdk");
+}
+
+/**
+ * @param {any} sdkMod
+ */
+async function loadDecoder(sdkMod) {
   let decodeMetrics = sdkMod.decodeMetrics;
   if (typeof decodeMetrics !== "function") {
     try {
       const messages = await import("@smartspectra/node-sdk/messages");
       decodeMetrics = messages.decodeMetrics;
     } catch {
-      decodeMetrics = (buf) => buf;
+      decodeMetrics = undefined;
     }
   }
-  return { sdkMod, decodeMetrics };
+  return requireDecoder(decodeMetrics);
 }
 
 function bundlePair(sdkMod, breathingOnly) {
@@ -299,29 +315,14 @@ async function destroySdk(instance) {
 function watchErrors(instance) {
   instance.on?.("error", (code, message) => {
     if (sdk !== instance) return;
-    const status = classifySdkError(code, message);
-    if (status === "session-ended") {
-      send({ type: "status", status: "session-ended" });
-      void stopLiveUnlocked({ silent: true });
-      return;
-    }
-    if (status === "reconnecting") {
-      scheduleReconnect();
-      return;
-    }
-    if (status === "low-fps") {
-      send({ type: "status", status: "low-fps" });
-      return;
-    }
-    send({ type: "status", status });
-    if (
-      status === "configuration" ||
-      status === "camera-unavailable" ||
-      status === "key-rejected" ||
-      status === "credits"
-    ) {
-      void stopLiveUnlocked({ silent: true });
-    }
+    handleSdkError(code, message, {
+      classify: classifySdkError,
+      onStatus: (status) => send({ type: "status", status }),
+      onStop: () => {
+        void stopLiveUnlocked({ silent: true });
+      },
+      onReconnect: () => scheduleReconnect(),
+    });
   });
 }
 
@@ -329,13 +330,13 @@ function scheduleReconnect() {
   clearRetry();
   const ticket = generation;
   retryCount += 1;
-  if (retryCount > 6) {
-    send({ type: "status", status: "session-error" });
+  const plan = reconnectPlan(retryCount);
+  if (plan.action === "give-up") {
+    send({ type: "status", status: plan.status });
     void stopLiveUnlocked();
     return;
   }
-  send({ type: "status", status: "reconnecting" });
-  const delay = Math.min(8000, 1500 * retryCount);
+  send({ type: "status", status: plan.status });
   retryTimer = setTimeout(() => {
     void exclusive(async () => {
       if (ticket !== generation) return;
@@ -349,7 +350,7 @@ function scheduleReconnect() {
         scheduleReconnect();
       }
     });
-  }, delay);
+  }, plan.delayMs);
 }
 
 async function restartSession() {
@@ -394,73 +395,24 @@ function wire(instance, decodeMetrics) {
   });
   let lastPreview = 0;
   instance.on?.("videoOutput", (buf, width, height, stride, pixelFormat) => {
+    if (!liveOpts.showPreview) return;
     const now = Date.now();
     if (now - lastPreview < 500) return;
-    const dataUrl = previewFromFrame(buf, width, height, stride, pixelFormat);
-    if (!dataUrl) return;
+    const frame = frameToRgba(buf, Number(width), Number(height), Number(stride), Number(pixelFormat));
+    if (!frame) return;
     lastPreview = now;
-    send({ type: "preview", dataUrl });
+    send({ type: "preview", width: frame.width, height: frame.height, rgba: frame.rgba });
   });
 }
 
-function previewFromFrame(buf, width, height, stride, pixelFormat) {
-  const format = Number(pixelFormat);
-  const channels = format === 2 || format === 3 ? 4 : format === 0 || format === 1 ? 3 : 0;
-  if (!channels || width < 2 || height < 2) return "";
-  const bytes = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
-  const scale = Math.max(1, Math.ceil(width / 96));
-  const outW = Math.max(1, Math.floor(width / scale));
-  const outH = Math.max(1, Math.floor(height / scale));
-  const rgb = Buffer.alloc(outW * outH * 3);
-  const bgr = format === 1 || format === 3;
-  for (let y = 0; y < outH; y += 1) {
-    for (let x = 0; x < outW; x += 1) {
-      const src = y * scale * stride + x * scale * channels;
-      if (src + 2 >= bytes.length) continue;
-      const di = (y * outW + x) * 3;
-      if (bgr) {
-        rgb[di] = bytes[src + 2] ?? 0;
-        rgb[di + 1] = bytes[src + 1] ?? 0;
-        rgb[di + 2] = bytes[src] ?? 0;
-      } else {
-        rgb[di] = bytes[src] ?? 0;
-        rgb[di + 1] = bytes[src + 1] ?? 0;
-        rgb[di + 2] = bytes[src + 2] ?? 0;
-      }
-    }
-  }
-  return rgbToBmpDataUrl(rgb, outW, outH);
-}
-
-function rgbToBmpDataUrl(rgb, width, height) {
-  const rowStride = Math.ceil((width * 3) / 4) * 4;
-  const header = 54;
-  const file = Buffer.alloc(header + rowStride * height);
-  file.write("BM", 0);
-  file.writeUInt32LE(file.length, 2);
-  file.writeUInt32LE(header, 10);
-  file.writeUInt32LE(40, 14);
-  file.writeInt32LE(width, 18);
-  file.writeInt32LE(height, 22);
-  file.writeUInt16LE(1, 26);
-  file.writeUInt16LE(24, 28);
-  for (let y = 0; y < height; y += 1) {
-    const srcY = height - 1 - y;
-    for (let x = 0; x < width; x += 1) {
-      const si = (srcY * width + x) * 3;
-      const di = header + y * rowStride + x * 3;
-      file[di] = rgb[si + 2] ?? 0;
-      file[di + 1] = rgb[si + 1] ?? 0;
-      file[di + 2] = rgb[si] ?? 0;
-    }
-  }
-  const dataUrl = `data:image/bmp;base64,${file.toString("base64")}`;
-  return dataUrl.length < 180_000 ? dataUrl : "";
+export function setPreviewEnabled(enabled) {
+  liveOpts = { ...liveOpts, showPreview: Boolean(enabled) };
+  return { ok: true, showPreview: liveOpts.showPreview };
 }
 
 export async function listCameras() {
   try {
-    const { sdkMod } = await loadSdk();
+    const sdkMod = await loadSdkModule();
     const discovered = sdkMod.SmartSpectraSDK.availableCameras?.() ?? [];
     const cameras = Array.isArray(discovered)
       ? discovered
@@ -503,7 +455,7 @@ async function readVerdict(instance) {
  * @param {{ apiKey?: string, breathingOnly?: boolean }} opts
  */
 async function probeReadiness(opts) {
-  const apiKey = resolveKey(opts.apiKey ?? "");
+  const apiKey = resolveKey(opts.apiKey ?? "", opts.savedKey ?? "");
   if (!apiKey) return { ok: false, verdict: "Inconclusive", message: "key-missing" };
   if (sdk) {
     const verdict = await readVerdict(sdk);
@@ -513,7 +465,7 @@ async function probeReadiness(opts) {
   let instance = null;
   probing = true;
   try {
-    const { sdkMod } = await loadSdk();
+    const sdkMod = await loadSdkModule();
     if (sdk || sdkLive) {
       const verdict = sdk ? await readVerdict(sdk) : lastVerdict || "Inconclusive";
       return { ok: true, verdict };
@@ -559,10 +511,11 @@ async function startLiveUnlocked(webContents, opts = {}) {
   sender = webContents;
   retryCount = 0;
   breathingOnlyRetryUsed = false;
-  const apiKey = resolveKey(opts.apiKey ?? "");
+  const apiKey = resolveKey(opts.apiKey ?? "", opts.savedKey ?? "");
   const cameraId = typeof opts.cameraId === "string" ? opts.cameraId : "";
   const breathingOnly = Boolean(opts.breathingOnly);
-  liveOpts = { apiKey, cameraId, breathingOnly };
+  const showPreview = Boolean(opts.showPreview);
+  liveOpts = { apiKey, cameraId, breathingOnly, showPreview };
   if (!apiKey) {
     send({ type: "status", status: "key-missing" });
     return { ok: false, message: "key-missing" };
@@ -570,13 +523,18 @@ async function startLiveUnlocked(webContents, opts = {}) {
   try {
     return await openSession(apiKey, cameraId, breathingOnly);
   } catch (error) {
+    if (isDecoderMissing(error)) {
+      send({ type: "status", status: "sdk-decoder-missing" });
+      await stopLiveUnlocked({ silent: true });
+      return { ok: false, message: "sdk-decoder-missing" };
+    }
     const status = classifySdkError(
       /** @type {{ code?: unknown }} */ (error)?.code,
       /** @type {{ message?: unknown }} */ (error)?.message,
     );
-    if (status === "configuration" && !breathingOnly && !breathingOnlyRetryUsed) {
+    if (breathingFallback({ status, breathingOnly, alreadyUsed: breathingOnlyRetryUsed })) {
       breathingOnlyRetryUsed = true;
-      liveOpts = { apiKey, cameraId, breathingOnly: true };
+      liveOpts = { apiKey, cameraId, breathingOnly: true, showPreview };
       await destroySdk(sdk);
       sdk = null;
       try {
@@ -597,12 +555,13 @@ async function startLiveUnlocked(webContents, opts = {}) {
 
 async function openSession(apiKey, cameraId, breathingOnly) {
   sdkLive = true;
-  liveOpts = { apiKey, cameraId, breathingOnly };
+  liveOpts = { ...liveOpts, apiKey, cameraId, breathingOnly };
   while (probing && sdkLive) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   if (!sdkLive) return { ok: false, message: "stopped" };
-  const { sdkMod, decodeMetrics } = await loadSdk();
+  const sdkMod = await loadSdkModule();
+  const decodeMetrics = await loadDecoder(sdkMod);
   if (!sdkLive) return { ok: false, message: "stopped" };
   const requestedMetrics = bundlePair(sdkMod, breathingOnly);
   const instance = new sdkMod.SmartSpectraSDK({

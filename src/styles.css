@@ -1,10 +1,85 @@
-@import "@fontsource/fraunces/400.css";
-@import "@fontsource/fraunces/600.css";
-@import "@fontsource/outfit/400.css";
-@import "@fontsource/outfit/500.css";
-@import "@fontsource/noto-sans-ethiopic/ethiopic-400.css";
-@import "@fontsource/noto-sans-ethiopic/ethiopic-600.css";
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/fraunces/files/fraunces-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("@fontsource/fraunces/files/fraunces-latin-ext-600-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/fraunces/files/fraunces-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("@fontsource/fraunces/files/fraunces-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/outfit/files/outfit-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("@fontsource/outfit/files/outfit-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/outfit/files/outfit-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("@fontsource/outfit/files/outfit-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/noto-sans-ethiopic/files/noto-sans-ethiopic-ethiopic-400-normal.woff2") format("woff2");
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E, U+1E7E0-1E7E6, U+1E7E8-1E7EB, U+1E7ED-1E7EE, U+1E7F0-1E7FE;
+}
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("@fontsource/noto-sans-ethiopic/files/noto-sans-ethiopic-ethiopic-600-normal.woff2") format("woff2");
+  unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E, U+1E7E0-1E7E6, U+1E7E8-1E7EB, U+1E7ED-1E7EE, U+1E7F0-1E7FE;
+}
 
 @theme {
   --font-display: "Fraunces", "Iowan Old Style", Palatino, Georgia, serif;
@@ -17,9 +92,10 @@
   --color-tide-deep: #1a4544;
   --color-tide-foam: #d5ebe4;
   --color-foam: #e7f2ef;
-  --color-mist: #93a8a4;
+  --color-mist: #b9cbc7;
   --color-sand: #d7a56a;
-  --color-sand-deep: #b8884e;
+  --color-sand-deep: #c89a61;
+  --color-line: #6c8380;
 }
 
 @layer base {
@@ -28,9 +104,16 @@
     cursor: pointer;
   }
 
-  button:disabled {
+  button:disabled,
+  input:disabled,
+  select:disabled {
     cursor: not-allowed;
-    opacity: 0.55;
+    opacity: 0.5;
+  }
+
+  button:not(:disabled):hover,
+  [role="button"]:not(:disabled):hover {
+    filter: brightness(1.06);
   }
 
   html {
@@ -75,6 +158,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .tide-rest {
     animation: none;
   }
@@ -230,7 +322,7 @@ html[lang="am-ET"] .eyebrow {
   padding: 0.28rem;
   border-radius: 999px;
   background: rgba(19, 36, 44, 0.85);
-  border: 1px solid rgba(147, 168, 164, 0.28);
+  border: 1px solid var(--color-line);
 }
 
 .lang-switch button {
@@ -240,6 +332,15 @@ html[lang="am-ET"] .eyebrow {
   line-height: 1.45;
   white-space: nowrap;
   overflow: visible;
+}
+
+.lang-switch button:hover:not(:disabled) {
+  background: rgba(215, 165, 106, 0.18);
+}
+
+.lang-switch button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .lang-switch button[lang="am"] {
@@ -351,12 +452,19 @@ html[lang="am-ET"] .phase-readout-compact,
   display: grid;
   align-content: center;
   gap: 0.2rem;
+  min-width: 0;
   min-height: 5.4rem;
   padding: 0.65rem 0.75rem;
   border-radius: 1rem;
   background: var(--color-slate);
-  border: 1px solid rgba(147, 168, 164, 0.22);
+  border: 1px solid var(--color-line);
   text-align: center;
+}
+
+.status-pill-label,
+.status-pill-value,
+.status-pill-detail {
+  overflow-wrap: anywhere;
 }
 
 .status-pill-label {
@@ -396,7 +504,7 @@ html[lang="am-ET"] .phase-readout-compact,
 
 .status-pill.tone-stale {
   opacity: 0.5;
-  border-color: rgba(147, 168, 164, 0.28);
+  border-color: var(--color-line);
 }
 
 .status-pill.tone-stale .status-pill-value,
@@ -444,28 +552,42 @@ html[lang="am-ET"] .phase-readout-compact,
   inset: 0;
   z-index: 30;
   display: grid;
+  align-items: start;
   justify-items: end;
+  overflow: auto;
   background: rgba(13, 23, 28, 0.62);
 }
 
-.settings-panel {
+dialog.settings-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: auto;
+  margin: 0;
   display: grid;
   align-content: start;
   gap: 1.1rem;
   width: min(100%, 28rem);
-  height: 100%;
+  max-height: 85vh;
+  height: auto;
   overflow-y: auto;
   padding: 1.25rem 1.25rem 2rem;
   background: var(--color-slate);
-  border-left: 1px solid rgba(215, 165, 106, 0.28);
+  color: var(--color-foam);
+  border: 0;
+  border-left: 1px solid rgba(215, 165, 106, 0.45);
   box-shadow: -24px 0 60px rgba(0, 0, 0, 0.28);
+}
+
+dialog.settings-panel::backdrop {
+  background: rgba(13, 23, 28, 0.62);
 }
 
 .settings-section {
   display: grid;
   gap: 0.75rem;
   padding-top: 0.85rem;
-  border-top: 1px solid rgba(147, 168, 164, 0.22);
+  border-top: 1px solid var(--color-line);
 }
 
 .settings-section h3 {
@@ -495,10 +617,28 @@ html[lang="am-ET"] .settings-section h3 {
 .field select {
   min-height: 2.75rem;
   border-radius: 0.8rem;
-  border: 1px solid rgba(147, 168, 164, 0.45);
+  border: 1px solid var(--color-line);
   background: var(--color-night);
   color: var(--color-foam);
   padding: 0.4rem 0.75rem;
+}
+
+.noscript-card {
+  max-width: 38rem;
+  margin: 3rem auto;
+  padding: 0 1.25rem 2rem;
+  color: #e7f2ef;
+}
+
+.noscript-card h1 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 2.2rem;
+  line-height: 1.2;
+}
+
+.noscript-card p {
+  font-size: 1.05rem;
+  line-height: 1.5;
 }
 
 .check-row {

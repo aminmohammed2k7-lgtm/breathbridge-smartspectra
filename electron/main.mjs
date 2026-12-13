@@ -1,118 +1,47 @@
 import { app, BrowserWindow, ipcMain, session } from "electron";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import net from "node:net";
+import { copyFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnvFile } from "./load-env.mjs";
+import { clearKey, hasSavedKey, readSavedKey, saveKey } from "./key-vault.mjs";
+import { consentAccepted } from "./session-policy.mjs";
 import {
   checkReadiness,
   listCameras,
+  setPreviewEnabled,
   shutdownSession,
   startLive,
   stopLive,
 } from "./smartspectra-session.mjs";
+import { startStaticServer } from "./static-server.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
+const desktopDir = path.join(root, "desktop-dist");
 
 loadEnvFile(path.join(root, ".env"));
 
 let quitting = false;
 let mainWindow = null;
-let serverChild = null;
+let staticServer = null;
 let serverOrigin = "";
 let allowUrl = (url) => typeof url === "string" && url.startsWith("data:text/html");
 let guardsReady = false;
 
-function reservePort() {
-  return new Promise((resolve, reject) => {
-    const probe = net.createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      const port = address && typeof address === "object" ? address.port : 0;
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-function forceKill(child) {
-  if (!child || child.exitCode != null || child.pid == null) return;
-  if (process.platform === "win32") {
-    spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true });
-    return;
-  }
-  try {
-    process.kill(-child.pid, "SIGKILL");
-  } catch {
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      /* already gone */
-    }
-  }
-}
-
-function killManagedServer() {
-  const child = serverChild;
-  serverChild = null;
-  serverOrigin = "";
-  if (!child || child.exitCode != null) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      forceKill(child);
-      resolve();
-    }, 1500);
-    child.once("exit", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    if (process.platform === "win32") {
-      const killer = spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
-        windowsHide: true,
-      });
-      killer.once("error", () => {
-        try {
-          child.kill();
-        } catch {
-          /* already gone */
-        }
-      });
-      return;
-    }
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        /* already gone */
-      }
-    }
-  });
-}
-
-async function waitUntilUp(url) {
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    if (serverChild && serverChild.exitCode != null) return false;
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(1000) });
-      if (response.status < 500) return true;
-    } catch {
-      /* still starting */
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  return false;
+function nodeBin() {
+  if (process.env.npm_node_execpath) return process.env.npm_node_execpath;
+  if (process.versions.electron) return "node";
+  return process.execPath;
 }
 
 function runNode(args) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, {
+    const child = spawn(nodeBin(), args, {
       cwd: root,
       stdio: "inherit",
       windowsHide: true,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "" },
     });
     child.once("error", () => resolve(1));
     child.once("exit", (code) => resolve(code ?? 1));
@@ -120,49 +49,53 @@ function runNode(args) {
 }
 
 async function ensureBuilt() {
-  const marker = path.join(root, ".vercel", "output", "nitro.json");
-  if (existsSync(marker)) return true;
-  const code = await runNode([
-    path.join(root, "scripts", "with-app-env.mjs"),
-    path.join(root, "node_modules", "vite", "bin", "vite.js"),
-    "build",
-  ]);
-  return code === 0 && existsSync(marker);
+  const marker = path.join(desktopDir, "index.html");
+  const emitted = path.join(desktopDir, "desktop.html");
+  if (!existsSync(marker) && !existsSync(emitted)) {
+    const code = await runNode([
+      path.join(root, "node_modules", "vite", "bin", "vite.js"),
+      "build",
+      "--config",
+      "vite.desktop.config.ts",
+    ]);
+    if (code !== 0) return false;
+  }
+  if (!existsSync(marker) && existsSync(emitted)) copyFileSync(emitted, marker);
+  return existsSync(marker);
 }
 
 async function startManagedServer() {
-  if (serverChild && serverOrigin) return serverOrigin;
+  if (staticServer && serverOrigin) return serverOrigin;
   const built = await ensureBuilt();
   if (!built) return "";
-  const port = await reservePort();
-  const origin = `http://127.0.0.1:${port}`;
-  serverChild = spawn(
-    process.execPath,
-    [
-      path.join(root, "scripts", "with-app-env.mjs"),
-      path.join(root, "node_modules", "vite", "bin", "vite.js"),
-      "preview",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--strictPort",
-    ],
-    {
-      cwd: root,
-      env: process.env,
-      stdio: "inherit",
-      windowsHide: true,
-      detached: process.platform !== "win32",
-    },
-  );
-  serverOrigin = origin;
-  const up = await waitUntilUp(origin);
-  if (!up) {
-    await killManagedServer();
-    return "";
-  }
-  return origin;
+  staticServer = await startStaticServer(desktopDir);
+  serverOrigin = staticServer.origin;
+  return serverOrigin;
+}
+
+async function stopManagedServer() {
+  const current = staticServer;
+  staticServer = null;
+  serverOrigin = "";
+  if (!current) return;
+  await current.close();
+}
+
+function contentSecurityPolicy(origin) {
+  const connect = origin ? `connect-src 'self' ${origin}` : "connect-src 'self'";
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    connect,
+    "media-src 'self' blob:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
 }
 
 function setAllowedOrigin(origin) {
@@ -179,6 +112,7 @@ function setAllowedOrigin(origin) {
 
 function installGuards(origin) {
   setAllowedOrigin(origin);
+  serverOrigin = origin || serverOrigin;
   if (guardsReady) return;
   guardsReady = true;
   const ses = session.defaultSession;
@@ -189,22 +123,9 @@ function installGuards(origin) {
   if (typeof ses.setDevicePermissionHandler === "function") {
     ses.setDevicePermissionHandler(() => false);
   }
-  const csp = [
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self' data:",
-    "connect-src 'self' http://127.0.0.1:*",
-    "media-src 'self' blob:",
-    "worker-src 'self' blob:",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "frame-ancestors 'none'",
-  ].join("; ");
   ses.webRequest.onHeadersReceived((details, callback) => {
     const responseHeaders = { ...details.responseHeaders };
-    responseHeaders["Content-Security-Policy"] = [csp];
+    responseHeaders["Content-Security-Policy"] = [contentSecurityPolicy(serverOrigin)];
     callback({ responseHeaders });
   });
 }
@@ -218,14 +139,19 @@ function trustedSender(event) {
   return true;
 }
 
+function withSavedKey(opts) {
+  const body = opts && typeof opts === "object" ? opts : {};
+  return { ...body, savedKey: readSavedKey() };
+}
+
 function createWindow(origin) {
   const win = new BrowserWindow({
     width: 1100,
     height: 800,
-    minWidth: 390,
+    minWidth: 360,
     minHeight: 640,
     title: "NefasTide",
-    backgroundColor: "#0e1a24",
+    backgroundColor: "#0d171c",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(here, "preload.cjs"),
@@ -250,7 +176,7 @@ function createWindow(origin) {
     event.preventDefault();
   });
 
-  const fallback = `<!doctype html><html lang="en"><meta charset="utf-8"><title>NefasTide</title><body style="margin:0;background:#0e1a24;color:#e7f2f4;font-family:Georgia,serif"><main style="max-width:36rem;padding:3rem"><h1>NefasTide</h1><p>The companion page did not start. From the project folder, run npm start and leave this window open.</p></main></body></html>`;
+  const fallback = `<!doctype html><html lang="en"><meta charset="utf-8"><title>NefasTide</title><body style="margin:0;background:#0d171c;color:#e7f2ef;font-family:Georgia,serif"><main style="max-width:36rem;padding:3rem"><h1>NefasTide</h1><p>The companion page did not start. From the project folder, run npm start and leave this window open.</p></main></body></html>`;
   if (!origin) {
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(fallback)}`);
   } else {
@@ -266,7 +192,7 @@ function createWindow(origin) {
   win.on("closed", () => {
     mainWindow = null;
     void stopLive();
-    void killManagedServer();
+    void stopManagedServer();
   });
 }
 
@@ -277,15 +203,35 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle("nefastide:readiness", (event, opts) => {
     if (!trustedSender(event)) return { ok: false, verdict: "Inconclusive", message: "rejected" };
-    return checkReadiness(opts ?? {});
+    return checkReadiness(withSavedKey(opts));
   });
   ipcMain.handle("nefastide:start", (event, opts) => {
     if (!trustedSender(event)) return { ok: false, message: "rejected" };
-    return startLive(event.sender, opts ?? {});
+    if (!consentAccepted(opts)) return { ok: false, message: "consent-required" };
+    return startLive(event.sender, withSavedKey(opts));
   });
   ipcMain.handle("nefastide:stop", (event) => {
     if (!trustedSender(event)) return { ok: false, message: "rejected" };
     return stopLive();
+  });
+  ipcMain.handle("nefastide:key-status", (event) => {
+    if (!trustedSender(event)) return { ok: false, hasSavedKey: false, message: "rejected" };
+    return { ok: true, hasSavedKey: hasSavedKey() };
+  });
+  ipcMain.handle("nefastide:save-key", (event, opts) => {
+    if (!trustedSender(event)) return { ok: false, message: "rejected" };
+    const body = opts && typeof opts === "object" ? opts : {};
+    if (body.remember !== true) return clearKey();
+    return saveKey(typeof body.apiKey === "string" ? body.apiKey : "");
+  });
+  ipcMain.handle("nefastide:clear-key", (event) => {
+    if (!trustedSender(event)) return { ok: false, message: "rejected" };
+    return clearKey();
+  });
+  ipcMain.handle("nefastide:preview", (event, opts) => {
+    if (!trustedSender(event)) return { ok: false, message: "rejected" };
+    const enabled = Boolean(opts && opts.enabled);
+    return setPreviewEnabled(enabled);
   });
 
   const origin = await startManagedServer();
@@ -295,7 +241,7 @@ app.whenReady().then(async () => {
     if (quitting) return;
     if (BrowserWindow.getAllWindows().length > 0) return;
     void (async () => {
-      const next = serverChild && serverOrigin ? serverOrigin : await startManagedServer();
+      const next = staticServer && serverOrigin ? serverOrigin : await startManagedServer();
       installGuards(next);
       createWindow(next);
     })();
@@ -310,5 +256,5 @@ app.on("before-quit", (event) => {
   if (quitting) return;
   event.preventDefault();
   quitting = true;
-  Promise.all([shutdownSession(), killManagedServer()]).finally(() => app.quit());
+  Promise.all([shutdownSession(), stopManagedServer()]).finally(() => app.quit());
 });

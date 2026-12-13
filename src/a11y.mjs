@@ -1,0 +1,59 @@
+// @ts-check
+
+/**
+ * Continuous tide level for role="meter". 0 is empty, 1 is full.
+ * @param {unknown} swell
+ */
+export function meterValue(swell) {
+  const value = typeof swell === "number" ? swell : Number(swell);
+  if (!Number.isFinite(value)) return 0;
+  const clamped = Math.min(1, Math.max(0, value));
+  return Number(clamped.toFixed(2));
+}
+
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+/**
+ * Escape closes Settings first. It stops a session only when Settings is shut.
+ * @param {boolean} settingsOpen
+ * @param {string} screen
+ * @returns {"close-settings" | "idle" | "stop-session"}
+ */
+export function escapeAction(settingsOpen, screen) {
+  if (settingsOpen) return "close-settings";
+  if (screen === "home") return "idle";
+  return "stop-session";
+}
+
+/**
+ * Space outside a text field must not scroll the page.
+ * A focused button on the home screen keeps the browser click.
+ * @param {{ field: boolean, settingsOpen: boolean, homeButton: boolean }} input
+ * @returns {{ prevent: boolean, toggle: boolean }}
+ */
+export function spaceKeyAction(input) {
+  if (input.field) return { prevent: false, toggle: false };
+  if (input.settingsOpen) return { prevent: true, toggle: false };
+  if (input.homeButton) return { prevent: false, toggle: false };
+  return { prevent: true, toggle: true };
+}
+
+/**
+ * Page storage must never receive the API key.
+ * @param {Record<string, unknown> | null | undefined} prefs
+ */
+export function prefsWithoutKey(prefs) {
+  if (!prefs || typeof prefs !== "object") return {};
+  const copy = { ...prefs };
+  delete copy.apiKey;
+  return copy;
+}
+
+/**
+ * @param {Record<string, unknown> | null | undefined} stored
+ */
+export function splitLegacyPrefs(stored) {
+  const source = stored && typeof stored === "object" ? stored : {};
+  const legacyKey = typeof source.apiKey === "string" ? source.apiKey : "";
+  return { legacyKey, prefs: prefsWithoutKey(source) };
+}

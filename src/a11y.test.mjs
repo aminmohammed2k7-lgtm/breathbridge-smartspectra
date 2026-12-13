@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  REDUCED_MOTION_QUERY,
+  escapeAction,
+  meterValue,
+  prefsWithoutKey,
+  spaceKeyAction,
+  splitLegacyPrefs,
+} from "./a11y.mjs";
+
+test("the tide meter uses a continuous swell, not a binary inhale flag", () => {
+  assert.equal(meterValue(0), 0);
+  assert.equal(meterValue(0.333), 0.33);
+  assert.equal(meterValue(1), 1);
+  assert.equal(meterValue(4), 1);
+  assert.equal(meterValue(-1), 0);
+  assert.equal(meterValue("nope"), 0);
+  assert.notEqual(meterValue(0.5), meterValue(0));
+});
+
+test("reduced motion uses the standard media query", () => {
+  assert.equal(REDUCED_MOTION_QUERY, "(prefers-reduced-motion: reduce)");
+});
+
+test("escape closes settings and does not stop the camera while it is open", () => {
+  assert.equal(escapeAction(true, "live"), "close-settings");
+  assert.equal(escapeAction(true, "home"), "close-settings");
+  assert.equal(escapeAction(false, "home"), "idle");
+  assert.equal(escapeAction(false, "live"), "stop-session");
+  assert.equal(escapeAction(false, "timer"), "stop-session");
+});
+
+test("space is prevented outside fields and does not toggle under settings", () => {
+  assert.deepEqual(spaceKeyAction({ field: true, settingsOpen: false, homeButton: false }), {
+    prevent: false,
+    toggle: false,
+  });
+  assert.deepEqual(spaceKeyAction({ field: false, settingsOpen: true, homeButton: false }), {
+    prevent: true,
+    toggle: false,
+  });
+  assert.deepEqual(spaceKeyAction({ field: false, settingsOpen: false, homeButton: true }), {
+    prevent: false,
+    toggle: false,
+  });
+  assert.deepEqual(spaceKeyAction({ field: false, settingsOpen: false, homeButton: false }), {
+    prevent: true,
+    toggle: true,
+  });
+});
+
+test("saved preferences drop the API key, including a legacy copy", () => {
+  const stored = prefsWithoutKey({ locale: "am", apiKey: "secret-key", sound: true });
+  assert.equal("apiKey" in stored, false);
+  assert.equal(stored.locale, "am");
+  const legacy = splitLegacyPrefs({ apiKey: "legacy-key", locale: "en" });
+  assert.equal(legacy.legacyKey, "legacy-key");
+  assert.equal("apiKey" in legacy.prefs, false);
+  assert.deepEqual(splitLegacyPrefs(null), { legacyKey: "", prefs: {} });
+});

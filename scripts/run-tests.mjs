@@ -12,8 +12,11 @@ const files = [
   "src/sample-replay.test.mjs",
   "src/signal-rate.test.mjs",
   "src/vital-gate.test.mjs",
+  "src/a11y.test.mjs",
   "electron/release-sdk.test.mjs",
   "electron/metrics-shape.test.mjs",
+  "electron/session-policy.test.mjs",
+  "electron/static-server.test.mjs",
 ].map((rel) => join(root, rel));
 
 for (const file of files) {

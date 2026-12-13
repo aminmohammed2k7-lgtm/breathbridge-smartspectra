@@ -4,7 +4,7 @@ NefasTide is a desktop companion for mindful breathing, for adults 18 and older.
 
 Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.
 
-Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing runs in the Electron app on this computer, not in the browser. The files are already in `docs/` on `main`. If the link answers 404, turn on GitHub Pages for the `main` branch and the `/docs` folder. A live camera demo video has not been recorded. Do not treat the replay page as a camera session.
+Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing runs in the Electron app on this computer, not in the browser. Do not treat the replay page as a camera session.
 
 ![Guided breathing tide](screenshots/tide-guiding.png)
 
@@ -63,7 +63,7 @@ The window is Electron because the SmartSpectra SDK has to open the camera from 
 - `npm test` runs the pacer, stability gate, and language unit tests. It needs no API key and no camera.
 - `npm run dev` serves the same companion on 127.0.0.1:8080 for the camera-free timer, using the dev server.
 
-You can also paste the API key in Settings. It stays on this device. Leave "Remember the key on this device" off if you do not want it stored. Delete local preferences removes the remembered key, language, speech, sound, and camera choice.
+You can also paste the API key in Settings. Remember the key stores it with the operating system encryption in the desktop app. It is not written into page storage. Leave "Remember the key on this device" off if you do not want it stored. Delete local preferences removes the encrypted key, language, speech, sound, and camera choice.
 
 ![Settings](screenshots/settings.png)
 
@@ -143,8 +143,8 @@ NefasTide is a non-medical wellness tool for mindful breathing, for adults 18 an
 | --- | --- |
 | Camera frames | Processed in memory on this device. Not stored and not uploaded. The small preview stays in memory for the session and is dropped when the camera stops. |
 | Presage network | `enableTelemetry: false` stops telemetry sessions and readiness reports. Authenticated TLS calls to Presage servers still run for the key check and for measurement processing. This is not an offline mode and it is not anonymous telemetry. See the [telemetry and privacy note](https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy). |
-| Local storage | Language, speech, tide sound, status voice, camera choice, and the API key only when Remember the key is on. They live in local storage under `nefastide.prefs`. No breathing or pulse history is saved. |
-| Retention and deletion | Delete local preferences clears that entry in one step. There is no folder of saved frames. |
+| Local storage | Language, speech, tide sound, status voice, and camera choice live in page storage under `nefastide.prefs`. A remembered API key is encrypted by the desktop app and is not written into that entry. No breathing or pulse history is saved. |
+| Retention and deletion | Delete local preferences clears page storage and the encrypted key in one step. There is no folder of saved frames. |
 | SDK telemetry | The SDK is constructed with `enableTelemetry: false`. |
 | Optional AI services | None. Cues are written in this app and spoken by the operating system Web Speech API. |
 
@@ -176,7 +176,7 @@ Also:
 
 ## Live validation sessions
 
-These four rows need a real 90 second SmartSpectra camera session. They are pending. No lock time, signal rate, or stop time is filled in, because none has been measured yet. Do not treat them as results.
+These four rows need a real 90 second SmartSpectra camera session. They are still pending. This revision does not include a camera recording, so lock time, metric cadence, frame rate, and Esc stop time are not filled in. Do not treat blank cells as results. A live camera demo video has not been recorded. Screenshots of the 18+ consent gate and Sample Replay Mode are in this folder. A live camera lock screenshot is not, because no live session was captured.
 
 | Condition | Observed signal behavior | Tide behavior | Notes |
 | --- | --- | --- | --- |
@@ -185,7 +185,11 @@ These four rows need a real 90 second SmartSpectra camera session. They are pend
 | Talking, or an unstable signal left out | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
 | Camera covered, then Esc | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
 
-Screenshots of Sample Replay Mode and the 18+ consent gate, and a live camera demo video, are also pending until they are captured from a real run. The pictures already in this file are the guided tide, settings, and Amharic layout only.
+![18+ consent gate](screenshots/consent-gate.png)
+
+![Sample Replay Mode](screenshots/sample-replay.png)
+
+A public DEV post for this repository was not found, so this file does not link one. Do not invent a submission URL.
 
 ## Signal mapping
 
