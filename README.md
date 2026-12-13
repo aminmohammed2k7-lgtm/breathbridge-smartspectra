@@ -1,6 +1,6 @@
 # NefasTide
 
-NefasTide is a desktop companion for mindful breathing, for adults 18 and older. It speaks and shows captions in English, Amharic, and Afaan Oromo. It is an everyday calm and accessibility tool.
+NefasTide is a desktop companion for mindful breathing, for adults 18 and older. It speaks and shows captions in English, Amharic, and Afaan Oromo. It is an everyday calm and accessibility tool. The app is NefasTide. The GitHub repository name stays breathbridge-smartspectra.
 
 ![Guided breathing tide](screenshots/tide-guiding.png)
 
@@ -109,7 +109,7 @@ A live number is shown only when that signal is `stable === true` and confidence
 
 Pulse and rhythm variation update on their own, whenever each one is stable. They do not have to be stable in the same frame as breathing. HRV in particular arrives slowly, so tying the tide to all three made the guide flicker and, in breathing-only mode, never lock.
 
-The tide locks from the breathing signal alone, and only after several peak-to-peak intervals agree. One interval is not enough. The period is the gap on the upper trace, so a constant pipeline delay does not lengthen it. Until then you see a real settling countdown (30 seconds) and the words "Settling". The countdown ending does not unlock the tide by itself. Poor light or a low frame rate never becomes a fake reading.
+The tide locks from the breathing signal alone, and only after several peak-to-peak intervals agree. One interval is not enough. The period is the gap on the upper trace, so a constant pipeline delay does not lengthen it. Until then you see a real settling countdown (30 seconds) and the words "Settling". The countdown ending does not unlock the tide by itself. Poor light or a low frame rate never becomes a fake reading. If a number was showing and that signal then sends nothing new for a few seconds, the pill turns grey and says it is not fresh.
 
 `checkDeviceReadiness()` is shown as Ready, Limited, Blocked, or Inconclusive. Blocked and Inconclusive leave the camera off.
 
@@ -124,7 +124,7 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 - Space starts, pauses, or resumes. R toggles Sample Replay Mode. M toggles the audio pacer. L cycles language. Esc stops the camera.
 - Enter activates the focused control. Tab moves through the language switch, the 18+ confirmation, the camera agreement, and every action.
 - Captions stay on even if this device has no Amharic or Oromo voice. Speech uses the device speech engine (Web Speech API), not a cloud model. Phase changes are also announced with a polite live region.
-- Tide sound is synthesized in the browser with the Web Audio API. Turn it off with Tide sound or with M. During Sample Replay Mode the chime and spoken in and out cues run when speech is left on, so the pacer works with your eyes closed.
+- Tide sound is synthesized in the browser with the Web Audio API. The tone rises on the inhale, holds steady, then falls on the exhale. A short chime marks in, hold, and out. Spoken coach says those three cues when "Speak in, hold, and out" is on, so a full session works with your eyes closed. M, or the audio pacer button, mutes the tone. It does not stop the spoken words.
 - Motion that is only decoration stops when the system asks for reduced motion. The tide level still follows the breath.
 
 ![Amharic](screenshots/amharic.png)
@@ -133,7 +133,7 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 1. Adults 18 and older only. The camera stays off until you confirm your age and agree for this session. Neither choice is remembered.
 2. NefasTide is a non-medical wellness tool for mindful breathing. It is not for diagnosis or treatment.
-3. Camera frames are processed on this device for breathing, pulse, and breathing variability only. They are not saved and not uploaded.
+3. Camera frames are processed on this device for breathing, pulse, and breathing variability only. They are not saved and not uploaded. The small preview on screen stays in memory for the session and is dropped when the camera stops.
 4. `enableTelemetry: false`. No cloud video storage. Live mode still calls Presage to check the key and count credits. Sample Replay Mode and the camera-free timer do not.
 5. You can stop the camera at any time. Esc turns it off immediately.
 6. Live Camera and Sample Replay Mode stay separate. Sample Replay Mode never opens the camera and never needs a key. The header badge names the mode you are in.
@@ -149,9 +149,9 @@ The Presage developer terms govern this companion. Presage gives no warranty for
 
 ## How Judges Can Test (2 Paths: Instant Sample Replay vs Live Camera)
 
-Path 1, Instant Sample Replay. Press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode. For a few seconds the badge says "Center face in soft light" and the metric pills count down instead of showing numbers. Pulse can appear after 12 seconds, breathing rate after 30 seconds, and breathing variability after 60 seconds. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. The audio pacer rises on the inhale and falls on the exhale. M toggles it. L cycles English, Amharic, and Afaan Oromo.
+Path 1, Instant Sample Replay. Press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode. For a few seconds the badge says "Center face in soft light" and the metric pills count down instead of showing numbers. Pulse can appear after 12 seconds, breathing rate after 30 seconds, and breathing variability after 60 seconds. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. If a shown number then gets no fresh sample for a few seconds, that pill turns grey and says it is not fresh. The audio pacer rises on the inhale, holds, and falls on the exhale, with spoken in, hold, and out cues. M mutes the tone. L cycles English, Amharic, and Afaan Oromo.
 
-Path 2, Live Camera. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The header says Live Camera. The desktop app opens the camera at 1280x720, 30 fps. The same warm-up pills and framing pauses apply to the real sensor. Esc stops the camera at once.
+Path 2, Live Camera. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The header says Live Camera. The desktop app opens the camera at 1280x720, 30 fps. The same warm-up pills, framing pauses, and stale greying apply to the real sensor. Esc stops the camera at once. Close your eyes and follow the tone: it rises, holds, then falls. Spoken cues match those three parts when speech is left on.
 
 Also:
 
@@ -190,7 +190,7 @@ These rows are placeholders for real 90 second sessions. Do not treat them as re
 - `src/pacer.mjs`: peak-to-peak period and guided tide
 - `src/stability-gate.mjs`: confidence gates, readiness, camera choice, rejected metrics
 - `src/signal-rate.mjs`: rolling metric arrival rate
-- `src/vital-gate.mjs`: per-signal warm-up and talking hide
+- `src/vital-gate.mjs`: per-signal warm-up, talking hide, and staleness
 - `src/i18n.mjs`: English, Amharic, and Afaan Oromo copy
 - `src/components/nefastide/`: the companion interface
 
