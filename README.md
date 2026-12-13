@@ -2,7 +2,7 @@
 
 NefasTide is a desktop companion for mindful breathing, for adults 18 and older. It speaks and shows captions in English, Amharic, and Afaan Oromo. It is an everyday calm and accessibility tool. The app is NefasTide.
 
-Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing still needs the desktop app and a Presage key.
+Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing still needs the desktop app and a Presage key. The files are already in `docs/` on `main`. If the link answers 404, turn on GitHub Pages for the `main` branch and the `/docs` folder.
 
 ![Guided breathing tide](screenshots/tide-guiding.png)
 

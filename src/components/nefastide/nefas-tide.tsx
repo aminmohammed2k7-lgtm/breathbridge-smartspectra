@@ -165,6 +165,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const statusCuesRef = useRef(true);
   const hostedBootRef = useRef(false);
   const lastStatusAtRef = useRef(0);
+  const mediaReadyRef = useRef(!hosted);
   const settingsRef = useRef(false);
   const periodRef = useRef(GENTLE_START_PERIOD_MS);
   const anchorRef = useRef(0);
@@ -220,7 +221,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const say = useCallback((key: string) => {
     const line = translate(localeRef.current, key);
     setCoach(line);
-    if (speechRef.current) speakLine(line, localeRef.current);
+    if (speechRef.current && mediaReadyRef.current) speakLine(line, localeRef.current);
   }, []);
 
   const sayCue = useCallback(
@@ -243,11 +244,15 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       const line = translate(localeRef.current, key);
       setCoach(line);
       setStatusNote(line);
-      if (!statusCuesRef.current) return;
+      if (!statusCuesRef.current || !mediaReadyRef.current) return;
       speakLine(line, localeRef.current);
       const kind = key === "breathLocked" ? "lock" : "warn";
-      if (!audioRef.current) audioRef.current = createTideAudio();
-      void audioRef.current.resume().then(() => audioRef.current?.statusChime(kind));
+      try {
+        if (!audioRef.current) audioRef.current = createTideAudio();
+        void audioRef.current.resume().then(() => audioRef.current?.statusChime(kind)).catch(() => {});
+      } catch {
+        /* audio can wait for a gesture */
+      }
     },
     [],
   );
@@ -282,9 +287,13 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   }, []);
 
   const ensureAudio = useCallback(async () => {
-    if (!soundRef.current) return;
-    if (!audioRef.current) audioRef.current = createTideAudio();
-    await audioRef.current.resume();
+    if (!soundRef.current || !mediaReadyRef.current) return;
+    try {
+      if (!audioRef.current) audioRef.current = createTideAudio();
+      await audioRef.current.resume();
+    } catch {
+      /* the browser can block audio until a gesture */
+    }
   }, []);
 
   const tick = useCallback((now: number) => {
@@ -902,6 +911,22 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     hostedBootRef.current = true;
     startReplay();
   }, [hosted, startReplay]);
+
+  useEffect(() => {
+    if (!hosted) return;
+    function arm() {
+      mediaReadyRef.current = true;
+      void ensureAudio();
+      window.removeEventListener("pointerdown", arm);
+      window.removeEventListener("keydown", arm);
+    }
+    window.addEventListener("pointerdown", arm);
+    window.addEventListener("keydown", arm);
+    return () => {
+      window.removeEventListener("pointerdown", arm);
+      window.removeEventListener("keydown", arm);
+    };
+  }, [ensureAudio, hosted]);
 
   useEffect(() => {
     if (screen !== "home") controlRef.current?.focus();
