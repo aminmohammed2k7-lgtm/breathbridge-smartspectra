@@ -4,6 +4,7 @@ export type TideAudio = {
   resume: () => Promise<void>;
   setSwell: (swell: number) => void;
   chime: (phase: TidePhaseCue) => void;
+  statusChime: (kind: "lock" | "warn") => void;
   stop: () => void;
 };
 
@@ -11,6 +12,7 @@ const silent: TideAudio = {
   async resume() {},
   setSwell() {},
   chime() {},
+  statusChime() {},
   stop() {},
 };
 
@@ -89,6 +91,21 @@ export function createTideAudio(): TideAudio {
         gain.connect(master);
         tone.start(now);
         tone.stop(now + 0.58);
+      },
+      statusChime(kind: "lock" | "warn") {
+        if (closed || ctx.state !== "running") return;
+        const now = ctx.currentTime;
+        const tone = ctx.createOscillator();
+        const gain = ctx.createGain();
+        tone.type = "sine";
+        tone.frequency.setValueAtTime(kind === "lock" ? 659.25 : 311.13, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.04, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+        tone.connect(gain);
+        gain.connect(master);
+        tone.start(now);
+        tone.stop(now + 0.74);
       },
       stop() {
         if (closed) return;

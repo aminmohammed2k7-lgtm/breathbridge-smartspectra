@@ -85,6 +85,11 @@ test("calibration countdown is real and does not unlock the tide by itself", () 
 
 test("readiness names stay inside the public set", () => {
   assert.equal(normalizeReadiness("Ready"), "Ready");
+  assert.equal(normalizeReadiness("ready"), "Ready");
+  assert.equal(normalizeReadiness("limited"), "Limited");
+  assert.equal(normalizeReadiness("blocked"), "Blocked");
+  assert.equal(normalizeReadiness("inconclusive"), "Inconclusive");
+  assert.equal(Boolean("blocked"), true);
   assert.equal(normalizeReadiness({ verdict: "blocked" }), "Blocked");
   assert.equal(normalizeReadiness({ status: "Limited" }), "Limited");
   assert.equal(normalizeReadiness({ level: "allowed" }), "Ready");

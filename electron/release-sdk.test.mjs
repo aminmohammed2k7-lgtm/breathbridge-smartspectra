@@ -33,6 +33,26 @@ test("a stuck destroy still returns", async () => {
   assert.ok(Date.now() - started < 400);
 });
 
+test("stopAsync runs before destroy and a stuck stop still finishes", async () => {
+  const order = [];
+  const started = Date.now();
+  const mode = await releaseSdk(
+    {
+      stopAsync() {
+        order.push("stop");
+        return new Promise(() => {});
+      },
+      destroy() {
+        order.push("destroy");
+      },
+    },
+    40,
+  );
+  assert.equal(mode, "stop-destroy");
+  assert.deepEqual(order, ["stop", "destroy"]);
+  assert.ok(Date.now() - started < 500);
+});
+
 test("missing destroy falls back to stop with a timeout", async () => {
   const started = Date.now();
   let stopped = 0;

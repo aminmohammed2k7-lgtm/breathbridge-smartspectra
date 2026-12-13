@@ -244,29 +244,28 @@ function applySafeCamera(instance, CameraSelection, cameras, preferredId) {
 }
 
 /**
- * Prefer destroy(). If the SDK has no destroy, fall back to stop, but never wait forever.
+ * Stop the camera first, then destroy. Each step is bounded so Esc returns in under a second.
+ * A hanging stopAsync cannot block destroy. If destroy is missing, stop is the fallback.
  * @param {any} instance
  * @param {number} [timeoutMs]
- * @returns {Promise<"empty" | "destroy" | "stop" | "none">}
+ * @returns {Promise<"empty" | "destroy" | "stop" | "stop-destroy" | "none">}
  */
-export async function releaseSdk(instance, timeoutMs = 1200) {
+export async function releaseSdk(instance, timeoutMs = 450) {
   if (!instance) return "empty";
-  const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 1200;
-  if (typeof instance.destroy === "function") {
-    await runBounded(() => instance.destroy(), ms);
-    return "destroy";
+  const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 450;
+  const stopAsync = typeof instance.stopAsync === "function" ? instance.stopAsync.bind(instance) : null;
+  const stop = typeof instance.stop === "function" ? instance.stop.bind(instance) : null;
+  const destroy = typeof instance.destroy === "function" ? instance.destroy.bind(instance) : null;
+  if (stopAsync) await runBounded(stopAsync, ms);
+  if (destroy) {
+    await runBounded(destroy, ms);
+    return stopAsync ? "stop-destroy" : "destroy";
   }
-  const stop =
-    typeof instance.stopAsync === "function"
-      ? instance.stopAsync.bind(instance)
-      : typeof instance.stop === "function"
-        ? instance.stop.bind(instance)
-        : null;
-  if (stop) {
+  if (!stopAsync && stop) {
     await runBounded(stop, ms);
     return "stop";
   }
-  return "none";
+  return stopAsync ? "stop" : "none";
 }
 
 /**

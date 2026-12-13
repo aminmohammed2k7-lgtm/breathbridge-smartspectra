@@ -12,7 +12,7 @@ There are three modes:
 | **Live SDK mode** | Opens only after you confirm you are 18 or older and agree | Internet is required, only to validate the Presage API key and count credits | `@smartspectra/node-sdk` v3.5.0 reads supported signals on-device. Frames are not saved or uploaded. |
 | **Camera-free timer** | Never opens | Works offline | A Web Audio tide starts from a gentle pace, or from three breaths you mark yourself, then eases toward 6 breaths a minute. Those paces are guides you chose, not camera readings. |
 
-Live SDK mode does not work offline. If the network drops during Presage's key check, NefasTide says so, tears the old session down, and starts a new one when the check returns. It does not invent readings. A low frame rate that ends the SDK session (error 14) is different: that session is finished, and NefasTide does not restart it on its own.
+Live SDK mode does not work offline. If the network drops during Presage's key check, NefasTide says so, tears the old session down, and starts a new one when the check returns. It does not invent readings. A low frame rate that ends the SDK session (error 14, `kSustainedLowFrameRate`) is different: that session is finished, and NefasTide does not restart it on its own. The only way back is the Try the camera again button. Esc calls `stopAsync()` and then `destroy()`, each with a short timeout so the camera is released in under a second.
 
 ## Quick start
 
@@ -121,27 +121,26 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 ## Keyboard and captions
 
-- Space starts, pauses, or resumes. R toggles Sample Replay Mode. M toggles the audio pacer. L cycles language. Esc stops the camera.
+- Space starts, pauses, or resumes. R toggles Sample Replay Mode. M toggles the eyes-closed status voice. L cycles language. Esc stops the camera.
 - Enter activates the focused control. Tab moves through the language switch, the 18+ confirmation, the camera agreement, and every action.
 - Captions stay on even if this device has no Amharic or Oromo voice. Speech uses the device speech engine (Web Speech API), not a cloud model. Phase changes are also announced with a polite live region.
-- Tide sound is synthesized in the browser with the Web Audio API. The tone rises on the inhale, holds steady, then falls on the exhale. A short chime marks in, hold, and out. Spoken coach says those three cues when "Speak in, hold, and out" is on, so a full session works with your eyes closed. M, or the audio pacer button, mutes the tone. It does not stop the spoken words.
+- Tide sound is synthesized in the browser with the Web Audio API. The tone rises on the inhale, holds steady, then falls on the exhale. A short chime marks in, hold, and out. Spoken coach says those three cues when "Speak in, hold, and out" is on, so a full session works with your eyes closed. The audio pacer button mutes the tone. M toggles the eyes-closed status voice. It does not stop the spoken in, hold, and out words.
 - Motion that is only decoration stops when the system asks for reduced motion. The tide level still follows the breath.
 
 ![Amharic](screenshots/amharic.png)
 
 ## Consent and data handling
 
-NefasTide is a non-medical wellness tool for mindful breathing. It is not for diagnosis or treatment. Adults 18 and older only.
+NefasTide is a non-medical wellness tool for mindful breathing, for adults 18 and older. It is not for diagnosis or treatment. The same six points are on the consent screen before the camera can open.
 
 | Topic | What NefasTide does |
 | --- | --- |
-| Camera consent | The camera stays off until you confirm you are 18 or older and agree for this session. Neither choice is remembered. Esc turns the camera off immediately. |
-| Local frame processing | Frames are processed on this device for breathing, pulse, and heart rhythm variation (HRV) only. They are not saved and not uploaded. The small preview stays in memory for the session and is dropped when the camera stops. |
-| Storage and retention | Vitals stay in memory for the session only. No breathing or pulse history is kept. An API key is stored only if you turn on Remember the key on this device. |
-| Deletion | Delete local preferences removes the remembered key, language, speech, sound, and camera choice. |
-| Sharing and network | Live mode calls Presage over authenticated TLS only to check the API key and count credits. Nothing else is shared. Sample Replay Mode and the camera-free timer do not use the network. |
-| SDK telemetry | `enableTelemetry: false`. That turns off the SDK telemetry that is on by default. No cloud video storage. |
-| Optional AI services | None. Cues are written in this app and spoken on this device with the operating system Web Speech API. |
+| Camera frames | Processed in memory on this device. Not stored and not uploaded. The small preview stays in memory for the session and is dropped when the camera stops. |
+| Presage network | `enableTelemetry: false` stops telemetry sessions and readiness reports. Authenticated TLS calls to Presage servers still run for the key check and for measurement processing. This is not an offline mode and it is not anonymous telemetry. See the [telemetry and privacy note](https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy). |
+| Local storage | Language, speech, tide sound, status voice, camera choice, and the API key only when Remember the key is on. They live in local storage under `nefastide.prefs`. No breathing or pulse history is saved. |
+| Retention and deletion | Delete local preferences clears that entry in one step. There is no folder of saved frames. |
+| SDK telemetry | The SDK is constructed with `enableTelemetry: false`. |
+| Optional AI services | None. Cues are written in this app and spoken by the operating system Web Speech API. |
 
 Live Camera and Sample Replay Mode stay separate. Sample Replay Mode never opens the camera and never needs a key. The header badge names the mode you are in.
 
@@ -156,7 +155,9 @@ The Presage developer terms govern this companion. Presage gives no warranty for
 
 ## How Judges Can Test (2 Paths: Instant Sample Replay vs Live Camera)
 
-Path 1, Instant Sample Replay. Press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode in English, and the same idea in Amharic or Afaan Oromo. For a few seconds the badge says "Center face in soft light" and the metric pills count down instead of showing numbers. Pulse can appear after 12 seconds, breathing rate after 30 seconds, and heart rhythm variation (HRV) after 60 seconds. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. If a shown number then gets no fresh sample for a few seconds, that pill turns grey and says it is not fresh. The audio pacer rises on the inhale, holds, and falls on the exhale, with spoken in, hold, and out cues. Those three parts come from one phase clock. M mutes the tone. L cycles English, Amharic, and Afaan Oromo.
+Zero install: open [the browser replay](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). It starts in Sample Replay Mode. The gold pin says SAMPLE REPLAY. A banner says to run Electron locally for live camera sensing. No API key and no native SDK download.
+
+Path 1, Instant Sample Replay. On the desktop app, press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode in English, and the same idea in Amharic or Afaan Oromo. The pinned badge says SAMPLE REPLAY. For a few seconds the badge says "Center face in soft light" and the metric pills say Warming up instead of a number. Pulse is labeled Pulse 12s, breathing Breath 30s, and heart rhythm variation HRV RMSSD 60s. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. If a shown number then gets no fresh sample for a few seconds, that pill turns grey and says it is not fresh. Eyes-closed status cues, on by default, speak "Camera signal paused, holding steady pace." and "Breathing signal locked." They wait at least 2.5 seconds between repeated warnings. The audio pacer rises on the inhale, holds, and falls on the exhale, with spoken in, hold, and out cues. Those three parts come from one phase clock. M toggles the status voice. L cycles English, Amharic, and Afaan Oromo.
 
 Path 2, Live Camera. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The header says Live Camera. The desktop app opens the camera at 1280x720, 30 fps. The same warm-up pills, framing pauses, and stale greying apply to the real sensor. Esc stops the camera at once. Close your eyes and follow the tone: it rises, holds, then falls. Spoken cues match those three parts when speech is left on.
 

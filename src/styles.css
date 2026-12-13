@@ -132,6 +132,34 @@
   background: rgba(13, 23, 28, 0.92);
 }
 
+.sample-pin {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  text-align: center;
+  background: #f3d7a6;
+  color: #0d171c;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  border-bottom: 3px solid #0d171c;
+}
+
+.browser-banner {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  text-align: center;
+  background: #17343c;
+  color: #e7f2ef;
+  line-height: 1.45;
+}
+
+.browser-banner + .sample-pin,
+.sample-pin + .browser-banner {
+  top: 2.6rem;
+}
+
 .hero-title {
   margin: 0;
   overflow: visible;

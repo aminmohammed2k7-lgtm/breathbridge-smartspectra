@@ -64,6 +64,20 @@ test("copy stays inside adult wellness wording", () => {
   assert.doesNotMatch(COPY.om.cModes, /Sample Replay Mode/);
   assert.equal(COPY.en.rhythmVar, "Heart rhythm variation (HRV)");
   assert.doesNotMatch(COPY.en.cLocal, /breathing variability/i);
+  assert.equal(COPY.en.signalPaused, "Camera signal paused, holding steady pace.");
+  assert.equal(COPY.en.warmingUp, "Warming up");
+  assert.equal(COPY.en.samplePin, "SAMPLE REPLAY");
+  assert.equal(COPY.am.samplePin, "SAMPLE REPLAY");
+  assert.equal(COPY.om.samplePin, "SAMPLE REPLAY");
+  assert.match(COPY.en.cNetwork, /enableTelemetry: false/);
+  assert.match(COPY.en.cNetwork, /TLS/);
+  assert.doesNotMatch(COPY.en.cNetwork, /anonymous telemetry is off/i);
+  assert.match(COPY.en.cAi, /none/i);
+  for (const key of ["cFrames", "cNetwork", "cStorage", "cDeletion", "cSdkTelemetry", "cAi", "warmingUp", "signalPaused"]) {
+    assert.ok(COPY.en[key].length > 5, key);
+    assert.ok(COPY.am[key].length > 2, key);
+    assert.ok(COPY.om[key].length > 2, key);
+  }
   assert.match(COPY.en.disclaimer, /mindful breathing/i);
   assert.match(COPY.en.disclaimer, /adults 18 and older/i);
   assert.match(COPY.en.disclaimer, /not for diagnosis or treatment/i);
