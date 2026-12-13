@@ -59,3 +59,21 @@ export function splitLegacyPrefs(stored) {
   const legacyKey = typeof source.apiKey === "string" ? source.apiKey : "";
   return { legacyKey, prefs: prefsWithoutKey(source) };
 }
+
+/**
+ * Why a home action stays disabled. Empty string means the button can run.
+ * @param {{ kind?: string, desktop?: boolean, adultOk?: boolean, consent?: boolean, fileNamed?: boolean, extensionOk?: boolean }} input
+ * @returns {"" | "adultRequired" | "agreeFirst" | "adultFile" | "fileEmpty" | "fileType"}
+ */
+export function homeBlockNote(input) {
+  const kind = input?.kind === "file" ? "file" : "live";
+  if (kind === "file") {
+    if (!input?.adultOk) return "adultFile";
+    if (!input?.fileNamed) return "fileEmpty";
+    if (!input?.extensionOk) return "fileType";
+    return "";
+  }
+  if (input?.desktop && !input?.adultOk) return "adultRequired";
+  if (input?.desktop && !input?.consent) return "agreeFirst";
+  return "";
+}

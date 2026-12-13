@@ -36,6 +36,7 @@ import { videoExtensionOk } from "@/recorded-file.mjs";
 import {
   REDUCED_MOTION_QUERY,
   escapeAction,
+  homeBlockNote,
   meterValue,
   prefsWithoutKey,
   spaceKeyAction,
@@ -1363,6 +1364,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             : run === "idle"
               ? translate(locale, "statusOff")
               : translate(locale, "settling");
+  const liveNote = homeBlockNote({ kind: "live", desktop, adultOk, consent });
+  const fileNamed = Boolean(filePath.trim());
+  const fileOk = videoExtensionOk(filePath);
+  const fileNote = desktop
+    ? homeBlockNote({ kind: "file", adultOk, fileNamed, extensionOk: fileOk })
+    : "";
 
   return (
     <div className={amharic ? "min-h-dvh text-foam font-ethiopic" : "min-h-dvh text-foam font-sans"}>
@@ -1440,7 +1447,13 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         <main id="content" className="mx-auto w-full max-w-5xl px-5 pb-12 md:px-8">
           {!inSession ? (
             <div className="grid items-center gap-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-              <TidePool ref={tideRef} resting reduced={reduced} phaseLabel={phaseLabel} caption="" />
+              <TidePool
+                ref={tideRef}
+                resting
+                reduced={reduced}
+                phaseLabel={phaseLabel}
+                caption={translate(locale, "homeCaption")}
+              />
               <div className="grid gap-5">
                 <h1 className={`${display} hero-title`}>{translate(locale, "homeTitle")}</h1>
                 <p className="max-w-xl text-lg leading-relaxed text-mist">{translate(locale, "lede")}</p>
@@ -1468,39 +1481,49 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   />
                   <span>{translate(locale, "optIn")}</span>
                 </label>
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <button type="button" className={primary} onClick={startReplay}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap" aria-busy={starting}>
+                  <button type="button" className={primary} disabled={starting} onClick={startReplay}>
                     {translate(locale, "sampleReplay")}
                   </button>
-                  <button type="button" className={quiet} onClick={startGentle}>
+                  <button type="button" className={quiet} disabled={starting} onClick={startGentle}>
                     {translate(locale, "timerAction")}
                   </button>
                   <button
                     type="button"
                     className={quiet}
-                    disabled={starting || (desktop && (!consent || !adultOk))}
+                    disabled={starting || Boolean(liveNote)}
+                    aria-describedby={liveNote ? "live-block" : undefined}
+                    aria-busy={starting}
                     onClick={() => {
                       void beginLive();
                     }}
                   >
-                    {translate(locale, "liveAction")}
+                    {starting ? translate(locale, "working") : translate(locale, "liveAction")}
                   </button>
                   {desktop ? (
                     <button
                       type="button"
                       className={quiet}
-                      disabled={starting || !adultOk || !videoExtensionOk(filePath)}
+                      disabled={starting || Boolean(fileNote)}
+                      aria-describedby="file-block"
+                      aria-busy={starting}
                       onClick={() => {
                         void beginFile();
                       }}
                     >
-                      {translate(locale, "fileAction")}
+                      {starting ? translate(locale, "working") : translate(locale, "fileAction")}
                     </button>
                   ) : null}
                 </div>
-                {desktop && !adultOk ? <p className="text-sm text-mist">{translate(locale, "adultRequired")}</p> : null}
-                {desktop && adultOk && !consent ? (
-                  <p className="text-sm text-mist">{translate(locale, "agreeFirst")}</p>
+                {liveNote ? (
+                  <p id="live-block" className="text-sm leading-relaxed text-mist">
+                    {translate(locale, liveNote)}
+                  </p>
+                ) : null}
+                {banner && !inSession ? (
+                  <p className="home-status" aria-hidden="true">
+                    {banner}
+                  </p>
                 ) : null}
                 <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "sampleReplayNote")}</p>
                 {desktop ? (
@@ -1508,13 +1531,10 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     <button type="button" className={quiet} onClick={chooseFile}>
                       {translate(locale, "fileBrowse")}
                     </button>
-                    <p className="file-name text-sm leading-relaxed text-mist">
-                      {filePath.trim() ? filePath.trim().split(/[/\\]/).pop() : translate(locale, "fileEmpty")}
+                    <p id="file-block" className="file-name text-sm leading-relaxed text-mist">
+                      {fileNote ? translate(locale, fileNote) : filePath.trim().split(/[/\\]/).pop()}
                     </p>
                   </div>
-                ) : null}
-                {desktop && adultOk && filePath.trim() && !videoExtensionOk(filePath) ? (
-                  <p className="text-sm text-mist">{translate(locale, "fileType")}</p>
                 ) : null}
                 {desktop ? (
                   <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileNote")}</p>
@@ -1523,16 +1543,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileSession")}</p>
                 ) : null}
                 <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    className="min-h-11 text-sm text-sand underline decoration-sand/40 underline-offset-4 hover:text-foam"
-                    onClick={startMarking}
-                  >
+                  <button type="button" className="text-button" onClick={startMarking}>
                     {translate(locale, "matchBreath")}
                   </button>
                   <button
                     type="button"
-                    className="min-h-11 text-sm text-sand underline decoration-sand/40 underline-offset-4 hover:text-foam"
+                    className="text-button"
                     onClick={() => {
                       setCoach(translate(locale, "sampleCue"));
                       speakLine(translate(locale, "sampleCue"), locale);
@@ -1821,11 +1837,6 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           <p aria-hidden="true" className={coach ? `mx-auto mt-8 max-w-xl text-center text-2xl leading-snug ${display}` : "hidden"}>
             {coach}
           </p>
-          {inSession ? null : (
-            <p aria-hidden="true" className="mx-auto mt-3 max-w-xl text-center text-sm text-mist">
-              {banner || pace}
-            </p>
-          )}
         </main>
         <footer className="shortcut-bar mx-auto w-full max-w-5xl px-5 pb-8 md:px-8">
           <ShortcutHints locale={locale} />
@@ -1835,6 +1846,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         <dialog
           ref={dialogRef}
           className="settings-panel"
+          aria-modal="true"
           aria-labelledby="settings-title"
           onCancel={(event) => {
             event.preventDefault();
@@ -1901,6 +1913,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                       autoComplete="off"
                       aria-labelledby="file-heading"
                       aria-describedby="file-note"
+                      aria-invalid={fileNamed && !fileOk ? true : undefined}
                       value={filePath}
                       onChange={(event) => setFilePath(event.target.value.slice(0, 1024))}
                     />

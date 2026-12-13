@@ -18,6 +18,8 @@ export const COPY = {
     homeTitle: "A tide you can follow without looking.",
     lede: "Spoken cues in English, Amharic, and Afaan Oromo. The pace can start near your own rhythm, then ease toward six breaths a minute.",
     waitingTide: "The tide is waiting.",
+    homeCaption: "No camera on this screen.",
+    working: "Starting",
     disclaimer:
       "NefasTide is a non-medical wellness tool for mindful breathing, for adults 18 and older. It is not for diagnosis or treatment.",
     wellbeingBanner:
@@ -228,6 +230,8 @@ export const COPY = {
     homeTitle: "ሳይመለከቱ ሊከተሉት የሚችሉ ማዕበል።",
     lede: "በእንግሊዝኛ፣ በአማርኛ እና በአፋን ኦሮሞ የሚነገሩ አጫጭር ምልክቶች። ፍጥነቱ ከራስዎ ምት ሊጀምርና ወደ ደቂቃ ስድስት ትንፋሽ ሊቀርብ ይችላል።",
     waitingTide: "ማዕበሉ እየጠበቀ ነው።",
+    homeCaption: "በዚህ ገጽ ካሜራ የለም።",
+    working: "እየጀመረ ነው",
     disclaimer: "NefasTide ለ18 እና ከዚያ በላይ ለሆኑ ጎልማሶች የንቃተ ህሊና ትንፋሽ አጋር ነው። የዕለት ተዕለት መረጋጋት መሣሪያ ነው። ለምርመራ ወይም ለህክምና አይደለም። Not for diagnosis or treatment.",
     wellbeingBanner:
       "የዕለት ተዕለት ደህንነት ብቻ። Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.",
@@ -433,6 +437,8 @@ export const COPY = {
     homeTitle: "Yaa'ii osoo hin ilaalin hordofuu dandeessan.",
     lede: "Gorsa gabaabaa Afaan Ingiliffaa, Amaariffaa fi Afaan Oromootiin. Saffisni dhahannaa keessan irraa jalqabee gara hafuura jahaa daqiiqatti dhiyaachuu danda'a.",
     waitingTide: "Yaa'ichi eegaa jira.",
+    homeCaption: "Kaameeraan fuula kana irratti hin jiru.",
+    working: "Jalqabaa jira",
     disclaimer: "NefasTide gargaaraa hafuuraa of hubannoo nama guddaa 18 fi isaa oliiti. Meeshaa tasgabbii guyyaa guyyaati. Murtoo qorannoo yookaan yaalaaf miti. Not for diagnosis or treatment.",
     wellbeingBanner:
       "Tasgabbii guyyaa guyyaa qofa. Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.",

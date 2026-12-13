@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   REDUCED_MOTION_QUERY,
   escapeAction,
+  homeBlockNote,
   meterValue,
   prefsWithoutKey,
   spaceKeyAction,
@@ -17,6 +18,17 @@ test("the tide meter uses a continuous swell, not a binary inhale flag", () => {
   assert.equal(meterValue(-1), 0);
   assert.equal(meterValue("nope"), 0);
   assert.notEqual(meterValue(0.5), meterValue(0));
+});
+
+test("a disabled home action names the reason, and a ready one does not", () => {
+  assert.equal(homeBlockNote({ kind: "live", desktop: true, adultOk: false, consent: true }), "adultRequired");
+  assert.equal(homeBlockNote({ kind: "live", desktop: true, adultOk: true, consent: false }), "agreeFirst");
+  assert.equal(homeBlockNote({ kind: "live", desktop: true, adultOk: true, consent: true }), "");
+  assert.equal(homeBlockNote({ kind: "live", desktop: false, adultOk: false, consent: false }), "");
+  assert.equal(homeBlockNote({ kind: "file", adultOk: false, fileNamed: true, extensionOk: true }), "adultFile");
+  assert.equal(homeBlockNote({ kind: "file", adultOk: true, fileNamed: false, extensionOk: false }), "fileEmpty");
+  assert.equal(homeBlockNote({ kind: "file", adultOk: true, fileNamed: true, extensionOk: false }), "fileType");
+  assert.equal(homeBlockNote({ kind: "file", adultOk: true, fileNamed: true, extensionOk: true }), "");
 });
 
 test("reduced motion uses the standard media query", () => {

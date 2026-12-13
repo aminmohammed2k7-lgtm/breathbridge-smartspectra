@@ -619,7 +619,7 @@ dialog.settings-panel {
   align-content: start;
   gap: 1.1rem;
   width: min(100%, 28rem);
-  max-height: 85vh;
+  max-height: 100dvh;
   height: auto;
   overflow-y: auto;
   padding: 1.25rem 1.25rem 2rem;
@@ -680,6 +680,37 @@ html[lang="am-ET"] .settings-section h3 {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.home-status {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--color-foam);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.text-button {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.15rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-sand);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22rem;
+}
+
+.text-button:hover {
+  color: var(--color-foam);
+}
+
+.field input:hover,
+.field select:hover {
+  border-color: var(--color-sand);
 }
 
 .noscript-card {

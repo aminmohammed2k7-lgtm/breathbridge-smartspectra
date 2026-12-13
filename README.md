@@ -6,6 +6,12 @@ Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment
 
 Try the breath clock with no install: [Scripted Sample on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is a sine clock written in this app. It does not load `@smartspectra/node-sdk`, it does not play a video file, and it is not a camera session. Live camera sensing and SDK file playback run in the Electron app on this computer.
 
+What a judge can check without a camera:
+
+- The Pages link above starts on its own. The gold pin says SCRIPTED SAMPLE. Any number there is a fixture.
+- `npm test` needs no key and no camera. One test encodes a Metrics protobuf with the installed SDK and runs the same gates. Those numbers stay in the test.
+- The table near the end of this file stays `pending, not yet recorded` until a real camera session is written down. This file does not fill it in.
+
 ![Guided breathing tide](screenshots/tide-guiding.png)
 
 There are four modes:

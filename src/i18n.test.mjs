@@ -81,6 +81,8 @@ test("copy stays inside adult wellness wording", () => {
   assert.match(COPY.en.cModes, /video file/i);
   assert.match(COPY.en.cModes, /not SDK output/i);
   assert.equal(COPY.en.fileCamera, "Off. File input.");
+  assert.equal(COPY.en.homeCaption, "No camera on this screen.");
+  assert.equal(COPY.en.working, "Starting");
   assert.equal(COPY.en.fileValue, "SDK file, not the camera");
   assert.match(COPY.en.fileSignal, /camera stays off/i);
   assert.equal(COPY.en.signalRateIdle, "No metric packets yet");
