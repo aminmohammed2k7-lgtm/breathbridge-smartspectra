@@ -3,13 +3,17 @@ import { EventEmitter } from "node:events";
 import test from "node:test";
 import { classifySdkError } from "../src/stability-gate.mjs";
 import {
+  PRIVACY_DOC_URL,
   RECONNECT_CAP,
+  adultConfirmed,
+  allowedDocUrl,
   bindSdkErrors,
   breathingFallback,
   consentAccepted,
   createGenerationLock,
   frameToRgba,
   isDecoderMissing,
+  metricAttemptPlan,
   reconnectPlan,
   requireDecoder,
 } from "./session-policy.mjs";
@@ -69,6 +73,53 @@ test("error 14 does not schedule a reconnect, and a network error does", () => {
   });
   network.emit("error", 5, "network");
   assert.deepEqual(again, ["reconnect"]);
+
+  const blocked = [];
+  const noRetry = new EventEmitter();
+  bindSdkErrors(noRetry, {
+    classify: classifySdkError,
+    onStatus: (status) => blocked.push(status),
+    onStop: () => blocked.push("stop"),
+    onReconnect: () => blocked.push("reconnect"),
+  });
+  noRetry.emit("error", 5, "network", false);
+  assert.deepEqual(blocked, ["session-error", "stop"]);
+  assert.equal(blocked.includes("reconnect"), false);
+
+  const endedRetryable = [];
+  const fileEnd = new EventEmitter();
+  bindSdkErrors(fileEnd, {
+    classify: classifySdkError,
+    onStatus: (status) => endedRetryable.push(status),
+    onStop: () => endedRetryable.push("stop"),
+    onReconnect: () => endedRetryable.push("reconnect"),
+  });
+  fileEnd.emit("error", 14, "kSustainedLowFrameRate", true);
+  assert.deepEqual(endedRetryable, ["session-ended", "stop"]);
+});
+
+test("a video file needs age confirmation, and only the privacy note can be opened", () => {
+  assert.equal(adultConfirmed({ adultConfirmed: true }), true);
+  assert.equal(adultConfirmed({ adultConfirmed: true, cameraConsent: false }), true);
+  assert.equal(adultConfirmed({ adultConfirmed: false }), false);
+  assert.equal(allowedDocUrl(PRIVACY_DOC_URL), true);
+  assert.equal(allowedDocUrl("https://example.com"), false);
+  assert.equal(allowedDocUrl(`${PRIVACY_DOC_URL}?next=1`), false);
+});
+
+test("configuration drops talking before it drops pulse", () => {
+  assert.deepEqual(metricAttemptPlan({ status: "configuration", includeTalking: true, breathingOnly: false }), {
+    action: "drop-talking",
+  });
+  assert.deepEqual(metricAttemptPlan({ status: "configuration", includeTalking: false, breathingOnly: false }), {
+    action: "breathing-only",
+  });
+  assert.deepEqual(metricAttemptPlan({ status: "configuration", includeTalking: false, breathingOnly: true }), {
+    action: "stop",
+  });
+  assert.deepEqual(metricAttemptPlan({ status: "session-error", includeTalking: true, breathingOnly: false }), {
+    action: "stop",
+  });
 });
 
 test("configuration falls back to breathing once, then stops", () => {

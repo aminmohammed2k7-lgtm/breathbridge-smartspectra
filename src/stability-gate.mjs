@@ -22,6 +22,9 @@ export const REJECTED_METRICS = [
   "INHALE_EXHALE_RATIO",
 ];
 
+/** MetricType.TALKING. Request this alone, not landmarks, blinking, or expressions. */
+export const TALKING_METRIC = 13;
+
 /** MetricType.ARTERIAL_PRESSURE_TRACE. Pulse is 15, HRV is 17. Do not request 16. */
 export const ARTERIAL_PRESSURE_TRACE = 16;
 
@@ -73,14 +76,16 @@ export function isRejectedMetricName(item) {
 /**
  * @param {{ breathingMetrics?: unknown[], cardioMetrics?: unknown[] }} bundles
  * @param {boolean} [breathingOnly]
+ * @param {{ includeTalking?: boolean }} [options]
  * @returns {unknown[]}
  */
-export function metricsForSession(bundles, breathingOnly = false) {
+export function metricsForSession(bundles, breathingOnly = false, options = {}) {
   const breathing = Array.isArray(bundles?.breathingMetrics) ? bundles.breathingMetrics : [];
   const cardioSource =
     breathingOnly || !Array.isArray(bundles?.cardioMetrics) ? [] : bundles.cardioMetrics;
   const cardio = cardioSource.filter((item) => !isArterialPressureMetric(item));
   const requested = breathingOnly ? breathing.slice() : breathing.slice().concat(cardio);
+  if (options?.includeTalking === true && breathingOnly !== true) requested.push(TALKING_METRIC);
   for (const item of requested) {
     if (isRejectedMetricName(item)) {
       throw new Error("Unavailable metric refused");
@@ -198,6 +203,21 @@ export function calibrationRemaining(startedAtMs, nowMs, stable) {
  */
 export function pacerMayFollow(stable) {
   return stable === true;
+}
+
+/**
+ * Verdict for decisions. Reason is the SDK string only, trimmed, never invented.
+ * @param {unknown} input
+ * @returns {{ verdict: 'Ready' | 'Limited' | 'Blocked' | 'Inconclusive', reason: string }}
+ */
+export function readinessDetail(input) {
+  const verdict = normalizeReadiness(input);
+  const raw =
+    input && typeof input === "object" && typeof /** @type {{ reason?: unknown }} */ (input).reason === "string"
+      ? /** @type {{ reason: string }} */ (input).reason
+      : "";
+  const reason = raw.replace(/\s+/g, " ").trim().slice(0, 180);
+  return { verdict, reason };
 }
 
 /**

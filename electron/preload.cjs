@@ -3,8 +3,12 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("nefastide", {
   isDesktop: true,
   listCameras: () => ipcRenderer.invoke("nefastide:cameras"),
+  describeSdk: () => ipcRenderer.invoke("nefastide:sdk-info"),
+  openDoc: (url) => ipcRenderer.invoke("nefastide:open-doc", url),
   checkReadiness: (opts) => ipcRenderer.invoke("nefastide:readiness", opts ?? {}),
   startLive: (opts) => ipcRenderer.invoke("nefastide:start", opts ?? {}),
+  startRecordedFile: (opts) => ipcRenderer.invoke("nefastide:start-file", opts ?? {}),
+  pickVideoFile: () => ipcRenderer.invoke("nefastide:pick-file"),
   stopLive: () => ipcRenderer.invoke("nefastide:stop"),
   keyStatus: () => ipcRenderer.invoke("nefastide:key-status"),
   saveKey: (opts) => ipcRenderer.invoke("nefastide:save-key", opts ?? {}),

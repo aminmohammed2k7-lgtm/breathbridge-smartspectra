@@ -1,15 +1,29 @@
 // @ts-check
 /**
- * Recorded sample for the keyless replay.
- * The tide still has to settle from these points. Nothing here is a live camera reading.
+ * Scripted clock for the keyless preview.
+ * These points are written in this file. They are not a camera recording and not SDK output.
+ * The tide still has to settle from the trace. The numbers are fixtures, labeled scripted in the UI.
  */
 
-/** Calm recorded breath, a little under twelve a minute. */
+/** Calm scripted breath, a little under twelve a minute. */
 export const SAMPLE_PERIOD_MS = 5200;
 
 export const SAMPLE_PULSE = 71;
 
 export const SAMPLE_HRV = 46;
+
+export const SAMPLE_ORIGIN = "scripted";
+
+/** Millisecond marks for the scripted timeline. */
+export const REPLAY_MARKS = Object.freeze({
+  frameUntil: 4500,
+  quietAt: 18000,
+  quietUntil: 23000,
+  talkAt: 23000,
+  talkUntil: 28000,
+  moveAt: 28000,
+  moveUntil: 32000,
+});
 
 /**
  * @param {number} [breaths]
@@ -34,8 +48,10 @@ export function sampleTrace(breaths = 5) {
 export function sampleFrame(trace = sampleTrace()) {
   const last = trace[trace.length - 1];
   return {
+    origin: SAMPLE_ORIGIN,
     timestampUs: (last?.t ?? 0) * 1000,
     frame: {
+      origin: SAMPLE_ORIGIN,
       breathing: {
         upperTrace: trace.map((point) => ({
           value: point.value,
@@ -55,19 +71,48 @@ export function sampleFrame(trace = sampleTrace()) {
   };
 }
 
+function emptyScriptedFrame() {
+  return {
+    origin: SAMPLE_ORIGIN,
+    breathing: { upperTrace: [], rate: [] },
+    cardio: { pulseRate: [], hrv: [] },
+    talking: false,
+  };
+}
+
 /**
- * Judge replay timeline. Framing and talking pauses hide numbers.
- * The recorded values themselves are not changed.
+ * Scripted timeline. Framing and talking pauses hide numbers.
+ * A quiet stretch sends nothing new, so a shown fixture can go stale.
+ * The fixture values themselves are not changed, and they are not measurements.
  * @param {number} elapsedMs
  */
 export function replayMoment(elapsedMs) {
   const elapsed = Number(elapsedMs);
   const t = Number.isFinite(elapsed) && elapsed > 0 ? elapsed : 0;
   const frame = sampleFrame(sampleTrace()).frame;
-  if (t < 4500) return { frame, hold: /** @type {const} */ ("frame"), talking: false };
-  if (t >= 14000 && t < 18000) {
-    return { frame: { ...frame, talking: true }, hold: /** @type {const} */ ("talk"), talking: true };
+  if (t < REPLAY_MARKS.frameUntil) {
+    return { frame, hold: /** @type {const} */ ("frame"), talking: false, quiet: false, origin: SAMPLE_ORIGIN };
   }
-  if (t >= 22000 && t < 26000) return { frame, hold: /** @type {const} */ ("move"), talking: false };
-  return { frame, hold: /** @type {const} */ (""), talking: false };
+  if (t >= REPLAY_MARKS.quietAt && t < REPLAY_MARKS.quietUntil) {
+    return {
+      frame: emptyScriptedFrame(),
+      hold: /** @type {const} */ (""),
+      talking: false,
+      quiet: true,
+      origin: SAMPLE_ORIGIN,
+    };
+  }
+  if (t >= REPLAY_MARKS.talkAt && t < REPLAY_MARKS.talkUntil) {
+    return {
+      frame: { ...frame, talking: true },
+      hold: /** @type {const} */ ("talk"),
+      talking: true,
+      quiet: false,
+      origin: SAMPLE_ORIGIN,
+    };
+  }
+  if (t >= REPLAY_MARKS.moveAt && t < REPLAY_MARKS.moveUntil) {
+    return { frame, hold: /** @type {const} */ ("move"), talking: false, quiet: false, origin: SAMPLE_ORIGIN };
+  }
+  return { frame, hold: /** @type {const} */ (""), talking: false, quiet: false, origin: SAMPLE_ORIGIN };
 }

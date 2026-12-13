@@ -51,8 +51,9 @@ test("space is prevented outside fields and does not toggle under settings", () 
 });
 
 test("saved preferences drop the API key, including a legacy copy", () => {
-  const stored = prefsWithoutKey({ locale: "am", apiKey: "secret-key", sound: true });
+  const stored = prefsWithoutKey({ locale: "am", apiKey: "secret-key", filePath: "/home/a/clip.mp4", sound: true });
   assert.equal("apiKey" in stored, false);
+  assert.equal("filePath" in stored, false);
   assert.equal(stored.locale, "am");
   const legacy = splitLegacyPrefs({ apiKey: "legacy-key", locale: "en" });
   assert.equal(legacy.legacyKey, "legacy-key");

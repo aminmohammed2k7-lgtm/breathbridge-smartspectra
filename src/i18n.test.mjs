@@ -63,20 +63,26 @@ test("copy stays inside adult wellness wording", () => {
     assert.match(COPY[locale].keyboard, /\bM\b/);
     assert.match(COPY[locale].keyboard, /Esc/);
   }
-  assert.equal(COPY.en.sampleReplay, "Sample Replay Mode");
+  assert.equal(COPY.en.sampleReplay, "Scripted Sample");
   assert.notEqual(COPY.am.sampleReplay, COPY.en.sampleReplay);
   assert.notEqual(COPY.om.sampleReplay, COPY.en.sampleReplay);
-  assert.equal(COPY.am.sampleReplay, "የተቀዳ ናሙና");
-  assert.equal(COPY.om.sampleReplay, "Fakkeenya galmaa'e");
+  assert.equal(COPY.am.sampleReplay, "የተጻፈ ናሙና");
+  assert.equal(COPY.om.sampleReplay, "Fakkeenya barreeffame");
   assert.doesNotMatch(COPY.am.cModes, /Sample Replay Mode/);
   assert.doesNotMatch(COPY.om.cModes, /Sample Replay Mode/);
   assert.equal(COPY.en.rhythmVar, "Heart rhythm variation (HRV)");
   assert.doesNotMatch(COPY.en.cLocal, /breathing variability/i);
   assert.equal(COPY.en.signalPaused, "Camera signal paused, holding steady pace.");
   assert.equal(COPY.en.warmingUp, "Warming up");
-  assert.equal(COPY.en.samplePin, "SAMPLE REPLAY");
-  assert.equal(COPY.am.samplePin, "SAMPLE REPLAY");
-  assert.equal(COPY.om.samplePin, "SAMPLE REPLAY");
+  assert.equal(COPY.en.samplePin, "SCRIPTED SAMPLE");
+  assert.equal(COPY.am.samplePin, "SCRIPTED SAMPLE");
+  assert.equal(COPY.om.samplePin, "SCRIPTED SAMPLE");
+  assert.match(COPY.en.sampleReplayNote, /not SDK output/i);
+  assert.match(COPY.en.fileNote, /useFile/);
+  assert.match(COPY.en.sdkHonest, /not pulse/i);
+  assert.match(COPY.en.fileSession, /not written into page storage/i);
+  assert.match(COPY.en.fileMissing, /No number was filled in/);
+  assert.doesNotMatch(COPY.en.cModes, /recording, not a live/i);
   assert.match(COPY.en.cNetwork, /enableTelemetry: false/);
   assert.match(COPY.en.cNetwork, /TLS/);
   assert.doesNotMatch(COPY.en.cNetwork, /anonymous telemetry is off/i);
@@ -98,7 +104,7 @@ test("copy stays inside adult wellness wording", () => {
     assert.match(COPY.am[key], /./);
     assert.match(COPY.om[key], /./);
   }
-  assert.equal(COPY.en.sampleReplay, "Sample Replay Mode");
+  assert.equal(COPY.en.sampleReplay, "Scripted Sample");
   assert.match(COPY.en.adultNotice, /18\+/);
   assert.match(COPY.en.dTelemetry, /telemetry/i);
   assert.match(COPY.en.dTelemetry, /API/);

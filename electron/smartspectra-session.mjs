@@ -1,15 +1,17 @@
+import { statSync } from "node:fs";
 import {
   classifySdkError,
   metricsForSession,
-  normalizeReadiness,
+  readinessDetail,
   selectCamera,
 } from "../src/stability-gate.mjs";
 import { CAMERA_FRAME_HZ, SIGNAL_WINDOW_NS, signalRateLow, signalRateOrIdle } from "../src/signal-rate.mjs";
+import { FILE_INTERFRAME_MS, FILE_MAX_MS, recordedFilePlan } from "../src/recorded-file.mjs";
 import {
-  breathingFallback,
   frameToRgba,
   handleSdkError,
   isDecoderMissing,
+  metricAttemptPlan,
   reconnectPlan,
   requireDecoder,
 } from "./session-policy.mjs";
@@ -18,13 +20,21 @@ let sdk = null;
 let sender = null;
 let retryTimer = null;
 let retryCount = 0;
-let breathingOnlyRetryUsed = false;
 let generation = 0;
 let sdkLive = false;
-let liveOpts = { apiKey: "", cameraId: "", breathingOnly: false, showPreview: false };
+let liveOpts = {
+  apiKey: "",
+  cameraId: "",
+  breathingOnly: false,
+  showPreview: false,
+  includeTalking: false,
+  kind: /** @type {"camera" | "file"} */ ("camera"),
+  videoPath: "",
+};
 let chain = Promise.resolve();
 let probing = false;
 let lastVerdict = "";
+let lastReason = "";
 /** @type {bigint[]} */
 let signalStamps = [];
 let signalStarted = 0n;
@@ -193,7 +203,7 @@ export function plainMetrics(decoded) {
 }
 
 /**
- * Latest face.talking sample, if the SDK included one. Not requested as its own metric.
+ * Latest face.talking sample when MetricType.TALKING was requested. Landmarks are not read.
  * @param {unknown} face
  */
 function latestTalking(face) {
@@ -235,10 +245,10 @@ async function loadDecoder(sdkMod) {
   return requireDecoder(decodeMetrics);
 }
 
-function bundlePair(sdkMod, breathingOnly) {
+function bundlePair(sdkMod, breathingOnly, includeTalking) {
   const breathingMetrics = sdkMod.breathingMetrics ?? [];
   const cardioMetrics = sdkMod.cardioMetrics ?? [];
-  return metricsForSession({ breathingMetrics, cardioMetrics }, breathingOnly);
+  return metricsForSession({ breathingMetrics, cardioMetrics }, breathingOnly, { includeTalking });
 }
 
 /**
@@ -257,6 +267,34 @@ function applySafeCamera(instance, CameraSelection, cameras, preferredId) {
     return;
   }
   instance.useCamera(CameraSelection.default, options);
+}
+
+/**
+ * File input calls useFile only. Camera input calls useCamera only.
+ * @param {{ useFile?: (path: string, options?: object) => unknown, useCamera?: (...args: unknown[]) => unknown }} instance
+ * @param {{ CameraSelection: any, cameras?: any[] }} cameraApi
+ * @param {{ kind: "file", path: string } | { kind: "camera", cameraId?: string }} plan
+ * @returns {"file" | "camera"}
+ */
+export function bindSessionInput(instance, cameraApi, plan) {
+  if (!instance) {
+    const error = new Error("sdk-missing");
+    throw error;
+  }
+  if (plan?.kind === "file") {
+    if (typeof instance.useFile !== "function") {
+      const error = new Error("useFile-missing");
+      error.code = "useFile-missing";
+      throw error;
+    }
+    instance.useFile(plan.path, {
+      interframeDelayMs: FILE_INTERFRAME_MS,
+      maxDurationMs: FILE_MAX_MS,
+    });
+    return "file";
+  }
+  applySafeCamera(instance, cameraApi.CameraSelection, cameraApi.cameras ?? [], plan?.cameraId ?? "");
+  return "camera";
 }
 
 /**
@@ -313,16 +351,21 @@ async function destroySdk(instance) {
 }
 
 function watchErrors(instance) {
-  instance.on?.("error", (code, message) => {
+  instance.on?.("error", (code, message, retryable) => {
     if (sdk !== instance) return;
-    handleSdkError(code, message, {
-      classify: classifySdkError,
-      onStatus: (status) => send({ type: "status", status }),
-      onStop: () => {
-        void stopLiveUnlocked({ silent: true });
+    handleSdkError(
+      code,
+      message,
+      {
+        classify: classifySdkError,
+        onStatus: (status) => send({ type: "status", status }),
+        onStop: () => {
+          void stopLiveUnlocked({ silent: true });
+        },
+        onReconnect: () => scheduleReconnect(),
       },
-      onReconnect: () => scheduleReconnect(),
-    });
+      retryable,
+    );
   });
 }
 
@@ -361,12 +404,22 @@ async function restartSession() {
   await destroySdk(previous);
   if (!sdkLive) return;
   if (!opts.apiKey) throw new Error("key-missing");
-  const started = await openSession(opts.apiKey, opts.cameraId, opts.breathingOnly);
+  const started = await openSession(
+    opts.apiKey,
+    opts.cameraId,
+    opts.breathingOnly,
+    opts.kind === "file" ? opts.videoPath : "",
+    opts.includeTalking === true,
+  );
   if (!started.ok) throw new Error(started.message || "restart-failed");
 }
 
-function wire(instance, decodeMetrics) {
+function wire(instance, decodeMetrics, sdkMod) {
   watchErrors(instance);
+  const running = sdkMod?.ProcessingStatus?.kRunning ?? 3;
+  const idle = sdkMod?.ProcessingStatus?.kIdle ?? 1;
+  const starting = sdkMod?.ProcessingStatus?.kStarting ?? 2;
+  let sawRunning = false;
   instance.on?.("validationStatus", (code, timestampUs, hint) => {
     send({
       type: "validation",
@@ -376,9 +429,20 @@ function wire(instance, decodeMetrics) {
     });
   });
   instance.on?.("processingStatus", (status) => {
-    if (status === 3) send({ type: "status", status: "running" });
+    if (status === running) {
+      sawRunning = true;
+      send({ type: "status", status: "running" });
+      return;
+    }
+    if (status === starting) {
+      send({ type: "status", status: "sdk-starting" });
+      return;
+    }
+    if (status === idle && sawRunning && liveOpts.kind === "file") {
+      send({ type: "status", status: "file-ended" });
+    }
   });
-  instance.on?.("metrics", (buf, timestampUs) => {
+  const emitDecoded = (buf, timestampUs, eventType) => {
     let decoded = buf;
     try {
       if (buf && (Buffer.isBuffer(buf) || buf instanceof Uint8Array)) decoded = decodeMetrics(buf);
@@ -387,8 +451,14 @@ function wire(instance, decodeMetrics) {
     }
     const frame = plainMetrics(decoded);
     if (!frame) return;
-    noteSignalFrame();
-    send({ type: "metrics", frame, timestampUs: Number(timestampUs) || 0 });
+    if (eventType === "metrics") noteSignalFrame();
+    send({ type: eventType, frame, timestampUs: Number(timestampUs) || 0 });
+  };
+  instance.on?.("metrics", (buf, timestampUs) => {
+    emitDecoded(buf, timestampUs, "metrics");
+  });
+  instance.on?.("accumulatedMetrics", (buf, timestampUs) => {
+    emitDecoded(buf, timestampUs, "summary");
   });
   instance.on?.("frameSentThrough", (sent) => {
     if (sent === true) noteCameraFrame();
@@ -426,6 +496,65 @@ export async function listCameras() {
 }
 
 /**
+ * Facts from the installed package. No pulse, breathing, or rhythm value is included.
+ */
+export async function describeSdk() {
+  const empty = {
+    ok: false,
+    version: "",
+    decodeMetrics: false,
+    useFile: false,
+    useCamera: false,
+    requested: [],
+    breathingOnly: [],
+    dropped: 16,
+    cameras: [],
+    cameraMessage: "",
+    telemetryOff: true,
+    fileInterframeMs: FILE_INTERFRAME_MS,
+    fileMaxMs: FILE_MAX_MS,
+    message: "sdk-missing",
+  };
+  try {
+    const sdkMod = await loadSdkModule();
+    const requested = bundlePair(sdkMod, false, true);
+    const breathingOnly = bundlePair(sdkMod, true, false);
+    /** @type {{ id: string, name: string | null }[]} */
+    let cameras = [];
+    let cameraMessage = "";
+    try {
+      const discovered = sdkMod.SmartSpectraSDK.availableCameras?.() ?? [];
+      cameras = Array.isArray(discovered)
+        ? discovered
+            .filter((camera) => camera && typeof camera.id === "string")
+            .map((camera) => ({ id: camera.id, name: camera.name ?? null }))
+        : [];
+    } catch {
+      cameraMessage = "cameras-unavailable";
+    }
+    const ids = (list) =>
+      list.map((item) => Number(item)).filter((item) => Number.isFinite(item));
+    return {
+      ok: true,
+      version: typeof sdkMod.SmartSpectraSDK?.version === "string" ? sdkMod.SmartSpectraSDK.version : "",
+      decodeMetrics: typeof sdkMod.decodeMetrics === "function",
+      useFile: typeof sdkMod.SmartSpectraSDK?.prototype?.useFile === "function",
+      useCamera: typeof sdkMod.SmartSpectraSDK?.prototype?.useCamera === "function",
+      requested: ids(requested),
+      breathingOnly: ids(breathingOnly),
+      dropped: 16,
+      cameras,
+      cameraMessage,
+      telemetryOff: true,
+      fileInterframeMs: FILE_INTERFRAME_MS,
+      fileMaxMs: FILE_MAX_MS,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+/**
  * @param {{ apiKey?: string, breathingOnly?: boolean }} [opts]
  */
 export function checkReadiness(opts = {}) {
@@ -434,7 +563,7 @@ export function checkReadiness(opts = {}) {
 
 async function readVerdict(instance) {
   if (!instance || typeof instance.checkDeviceReadiness !== "function") {
-    return lastVerdict || "Inconclusive";
+    return { verdict: lastVerdict || "Inconclusive", reason: lastReason };
   }
   try {
     const result = await Promise.race([
@@ -443,11 +572,12 @@ async function readVerdict(instance) {
         setTimeout(() => reject(new Error("readiness-timeout")), 8000);
       }),
     ]);
-    const verdict = normalizeReadiness(result);
-    lastVerdict = verdict;
-    return verdict;
+    const detail = readinessDetail(result);
+    lastVerdict = detail.verdict;
+    lastReason = detail.reason;
+    return detail;
   } catch {
-    return lastVerdict || "Inconclusive";
+    return { verdict: lastVerdict || "Inconclusive", reason: lastReason };
   }
 }
 
@@ -456,28 +586,30 @@ async function readVerdict(instance) {
  */
 async function probeReadiness(opts) {
   const apiKey = resolveKey(opts.apiKey ?? "", opts.savedKey ?? "");
-  if (!apiKey) return { ok: false, verdict: "Inconclusive", message: "key-missing" };
+  if (!apiKey) return { ok: false, verdict: "Inconclusive", reason: "", message: "key-missing" };
   if (sdk) {
-    const verdict = await readVerdict(sdk);
-    return { ok: true, verdict };
+    const detail = await readVerdict(sdk);
+    return { ok: true, verdict: detail.verdict, reason: detail.reason };
   }
-  if (sdkLive || probing) return { ok: true, verdict: lastVerdict || "Inconclusive" };
+  if (sdkLive || probing) return { ok: true, verdict: lastVerdict || "Inconclusive", reason: lastReason };
   let instance = null;
   probing = true;
   try {
     const sdkMod = await loadSdkModule();
     if (sdk || sdkLive) {
-      const verdict = sdk ? await readVerdict(sdk) : lastVerdict || "Inconclusive";
-      return { ok: true, verdict };
+      const detail = sdk ? await readVerdict(sdk) : { verdict: lastVerdict || "Inconclusive", reason: lastReason };
+      return { ok: true, verdict: detail.verdict, reason: detail.reason };
     }
-    const requestedMetrics = bundlePair(sdkMod, Boolean(opts.breathingOnly));
+    const requestedMetrics = bundlePair(sdkMod, Boolean(opts.breathingOnly), false);
+    const warning = sdkMod.SmartSpectraLogLevel?.kWarning;
     instance = new sdkMod.SmartSpectraSDK({
       apiKey,
       requestedMetrics,
       enableTelemetry: false,
+      ...(typeof warning === "number" ? { logLevel: warning } : {}),
     });
-    const verdict = await readVerdict(instance);
-    return { ok: true, verdict };
+    const detail = await readVerdict(instance);
+    return { ok: true, verdict: detail.verdict, reason: detail.reason };
   } catch (error) {
     const status = classifySdkError(
       /** @type {{ code?: unknown }} */ (error)?.code,
@@ -486,6 +618,7 @@ async function probeReadiness(opts) {
     return {
       ok: false,
       verdict: status === "configuration" ? "Blocked" : "Inconclusive",
+      reason: "",
       message: status,
     };
   } finally {
@@ -504,58 +637,172 @@ export function startLive(webContents, opts = {}) {
 
 /**
  * @param {import('electron').WebContents} webContents
- * @param {{ apiKey?: string, cameraId?: string, breathingOnly?: boolean }} opts
+ * @param {{ apiKey?: string, cameraId?: string, breathingOnly?: boolean, showPreview?: boolean, savedKey?: string }} opts
  */
 async function startLiveUnlocked(webContents, opts = {}) {
   await stopLiveUnlocked({ silent: true });
   sender = webContents;
   retryCount = 0;
-  breathingOnlyRetryUsed = false;
   const apiKey = resolveKey(opts.apiKey ?? "", opts.savedKey ?? "");
   const cameraId = typeof opts.cameraId === "string" ? opts.cameraId : "";
   const breathingOnly = Boolean(opts.breathingOnly);
   const showPreview = Boolean(opts.showPreview);
-  liveOpts = { apiKey, cameraId, breathingOnly, showPreview };
+  liveOpts = {
+    apiKey,
+    cameraId,
+    breathingOnly,
+    showPreview,
+    includeTalking: !breathingOnly,
+    kind: "camera",
+    videoPath: "",
+  };
   if (!apiKey) {
     send({ type: "status", status: "key-missing" });
     return { ok: false, message: "key-missing" };
   }
+  return launchSession(apiKey, cameraId, breathingOnly, "");
+}
+
+/**
+ * @param {unknown} videoPath
+ */
+export function inspectRecording(videoPath) {
+  const path = typeof videoPath === "string" ? videoPath.trim() : "";
+  let exists = false;
+  let isFile = false;
+  if (path) {
+    try {
+      const stat = statSync(path);
+      exists = true;
+      isFile = stat.isFile();
+    } catch {
+      exists = false;
+    }
+  }
+  return recordedFilePlan({ path, exists, isFile });
+}
+
+/**
+ * Plays a local video through sdk.useFile. Does not open a camera.
+ * A missing file never constructs an SDK and never invents a number.
+ * @param {import('electron').WebContents} webContents
+ * @param {{ apiKey?: string, videoPath?: string, breathingOnly?: boolean, showPreview?: boolean, savedKey?: string }} opts
+ */
+export function startRecordedFile(webContents, opts = {}) {
+  return exclusive(() => startFileUnlocked(webContents, opts));
+}
+
+/**
+ * @param {import('electron').WebContents} webContents
+ * @param {{ apiKey?: string, videoPath?: string, breathingOnly?: boolean, showPreview?: boolean, savedKey?: string }} opts
+ */
+async function startFileUnlocked(webContents, opts = {}) {
+  await stopLiveUnlocked({ silent: true });
+  sender = webContents;
+  retryCount = 0;
+  const plan = inspectRecording(opts.videoPath);
+  if (!plan.ok) {
+    send({ type: "status", status: plan.status });
+    return { ok: false, message: plan.status };
+  }
+  const apiKey = resolveKey(opts.apiKey ?? "", opts.savedKey ?? "");
+  const breathingOnly = Boolean(opts.breathingOnly);
+  const showPreview = Boolean(opts.showPreview);
+  liveOpts = {
+    apiKey,
+    cameraId: "",
+    breathingOnly,
+    showPreview,
+    includeTalking: !breathingOnly,
+    kind: "file",
+    videoPath: plan.path,
+  };
+  if (!apiKey) {
+    send({ type: "status", status: "key-missing" });
+    return { ok: false, message: "key-missing" };
+  }
+  send({ type: "status", status: "file-starting" });
+  return launchSession(apiKey, "", breathingOnly, plan.path);
+}
+
+/**
+ * @param {string} apiKey
+ * @param {string} cameraId
+ * @param {boolean} breathingOnly
+ * @param {string} videoPath
+ */
+async function launchSession(apiKey, cameraId, breathingOnly, videoPath) {
+  let includeTalking = breathingOnly !== true;
+  let breathOnly = breathingOnly === true;
+  let droppedTalking = false;
   try {
-    return await openSession(apiKey, cameraId, breathingOnly);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const started = await openSession(apiKey, cameraId, breathOnly, videoPath, includeTalking);
+        if (!started.ok) return started;
+        liveOpts = { ...liveOpts, includeTalking, breathingOnly: breathOnly };
+        if (droppedTalking) send({ type: "status", status: "talking-off" });
+        if (breathOnly && breathingOnly !== true) send({ type: "status", status: "breathing-only" });
+        return started;
+      } catch (error) {
+        if (isDecoderMissing(error)) throw error;
+        const status = classifySdkError(
+          /** @type {{ code?: unknown }} */ (error)?.code,
+          /** @type {{ message?: unknown }} */ (error)?.message,
+        );
+        const plan = metricAttemptPlan({ status, includeTalking, breathingOnly: breathOnly });
+        await destroySdk(sdk);
+        sdk = null;
+        if (!sdkLive) return { ok: false, message: "stopped" };
+        if (plan.action === "drop-talking") {
+          includeTalking = false;
+          droppedTalking = true;
+          continue;
+        }
+        if (plan.action === "breathing-only") {
+          includeTalking = false;
+          breathOnly = true;
+          continue;
+        }
+        send({ type: "status", status });
+        await stopLiveUnlocked({ silent: true });
+        return { ok: false, message: status };
+      }
+    }
   } catch (error) {
     if (isDecoderMissing(error)) {
       send({ type: "status", status: "sdk-decoder-missing" });
       await stopLiveUnlocked({ silent: true });
       return { ok: false, message: "sdk-decoder-missing" };
     }
-    const status = classifySdkError(
-      /** @type {{ code?: unknown }} */ (error)?.code,
-      /** @type {{ message?: unknown }} */ (error)?.message,
-    );
-    if (breathingFallback({ status, breathingOnly, alreadyUsed: breathingOnlyRetryUsed })) {
-      breathingOnlyRetryUsed = true;
-      liveOpts = { apiKey, cameraId, breathingOnly: true, showPreview };
-      await destroySdk(sdk);
-      sdk = null;
-      try {
-        const started = await openSession(apiKey, cameraId, true);
-        send({ type: "status", status: "breathing-only" });
-        return started;
-      } catch {
-        send({ type: "status", status: "configuration" });
-        await stopLiveUnlocked({ silent: true });
-        return { ok: false, message: "configuration" };
-      }
-    }
-    send({ type: "status", status });
+    send({ type: "status", status: "session-error" });
     await stopLiveUnlocked({ silent: true });
-    return { ok: false, message: status };
+    return { ok: false, message: "session-error" };
   }
+  send({ type: "status", status: "configuration" });
+  await stopLiveUnlocked({ silent: true });
+  return { ok: false, message: "configuration" };
 }
 
-async function openSession(apiKey, cameraId, breathingOnly) {
+/**
+ * @param {string} apiKey
+ * @param {string} cameraId
+ * @param {boolean} breathingOnly
+ * @param {string} [videoPath]
+ * @param {boolean} [includeTalking]
+ */
+async function openSession(apiKey, cameraId, breathingOnly, videoPath = "", includeTalking = false) {
   sdkLive = true;
-  liveOpts = { ...liveOpts, apiKey, cameraId, breathingOnly };
+  const fileMode = typeof videoPath === "string" && videoPath !== "";
+  liveOpts = {
+    ...liveOpts,
+    apiKey,
+    cameraId,
+    breathingOnly,
+    includeTalking: includeTalking === true && breathingOnly !== true,
+    kind: fileMode ? "file" : "camera",
+    videoPath: fileMode ? videoPath : "",
+  };
   while (probing && sdkLive) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -563,16 +810,23 @@ async function openSession(apiKey, cameraId, breathingOnly) {
   const sdkMod = await loadSdkModule();
   const decodeMetrics = await loadDecoder(sdkMod);
   if (!sdkLive) return { ok: false, message: "stopped" };
-  const requestedMetrics = bundlePair(sdkMod, breathingOnly);
+  const requestedMetrics = bundlePair(sdkMod, breathingOnly, includeTalking === true && breathingOnly !== true);
+  const warning = sdkMod.SmartSpectraLogLevel?.kWarning;
   const instance = new sdkMod.SmartSpectraSDK({
     apiKey,
     requestedMetrics,
     enableTelemetry: false,
+    enableAccumulatedOutput: true,
+    ...(typeof warning === "number" ? { logLevel: warning } : {}),
   });
   sdk = instance;
-  wire(instance, decodeMetrics);
-  const cameras = sdkMod.SmartSpectraSDK.availableCameras?.() ?? [];
-  applySafeCamera(instance, sdkMod.CameraSelection, cameras, cameraId);
+  wire(instance, decodeMetrics, sdkMod);
+  const cameras = fileMode ? [] : (sdkMod.SmartSpectraSDK.availableCameras?.() ?? []);
+  bindSessionInput(
+    instance,
+    { CameraSelection: sdkMod.CameraSelection, cameras },
+    fileMode ? { kind: "file", path: videoPath } : { kind: "camera", cameraId },
+  );
   if (!sdkLive || sdk !== instance) {
     await destroySdk(instance);
     if (sdk === instance) sdk = null;

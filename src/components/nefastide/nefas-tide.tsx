@@ -30,8 +30,9 @@ import {
 import { hintSaysTalking, metricStale, packetTalking, vitalWindow } from "@/vital-gate.mjs";
 import { createTideAudio, type TideAudio } from "@/components/nefastide/tide-audio";
 import { TidePool, type TideHandle } from "@/components/nefastide/tide-pool";
-import type { BridgeEvent } from "@/components/nefastide/bridge";
+import type { BridgeEvent, DesktopBridge } from "@/components/nefastide/bridge";
 import { replayMoment, sampleFrame, sampleTrace } from "@/sample-replay.mjs";
+import { videoExtensionOk } from "@/recorded-file.mjs";
 import {
   REDUCED_MOTION_QUERY,
   escapeAction,
@@ -46,6 +47,7 @@ type Screen = "home" | "timer" | "live";
 type Run = "idle" | "marking" | "calibrating" | "guiding" | "paused";
 
 const PREFS_KEY = "nefastide.prefs";
+const PRIVACY_DOC = "https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy";
 
 type Prefs = {
   locale: Locale;
@@ -74,7 +76,29 @@ const STATUS_KEY: Record<string, string> = {
   "breathing-only": "breathingOnly",
   "consent-required": "consentRequired",
   "sdk-decoder-missing": "decoderMissing",
+  "talking-off": "talkingOff",
+  "file-missing": "fileMissing",
+  "file-type": "fileType",
+  "file-ended": "fileEnded",
+  "file-starting": "fileStarting",
+  "sdk-starting": "sdkStarting",
+  "adult-required": "adultFile",
 };
+
+const FRAME_CUES = new Set([
+  "faceCamera",
+  "onePerson",
+  "brighterLight",
+  "softerLight",
+  "moveCloser",
+  "moveBack",
+  "faceSize",
+  "chestVisible",
+  "faceLower",
+  "faceHigher",
+]);
+
+const SOFT_STATUS = new Set(["breathing-only", "low-fps", "talking-off", "sdk-starting", "file-starting"]);
 
 function loadPrefs(): Record<string, unknown> {
   try {
@@ -138,6 +162,16 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const [consent, setConsent] = useState(false);
   const [adultOk, setAdultOk] = useState(false);
   const [replayOn, setReplayOn] = useState(false);
+  const [fileOn, setFileOn] = useState(false);
+  const [filePath, setFilePath] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [sdkBusy, setSdkBusy] = useState(false);
+  const [sdkInfo, setSdkInfo] = useState<Awaited<ReturnType<DesktopBridge["describeSdk"]>> | null>(null);
+  const [readinessNote, setReadinessNote] = useState("");
+  const [summary, setSummary] = useState<{ pulse: number | null; breathingRate: number | null; hrv: number | null } | null>(
+    null,
+  );
+  const [poseKey, setPoseKey] = useState("");
   const [cameraId, setCameraId] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [rememberKey, setRememberKey] = useState(false);
@@ -201,6 +235,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const audioRef = useRef<TideAudio | null>(null);
   const tideRef = useRef<TideHandle | null>(null);
   const replayOnRef = useRef(false);
+  const fileOnRef = useRef(false);
   const replayTimerRef = useRef<number | null>(null);
   const liveStartRef = useRef(0);
   const talkingRef = useRef(false);
@@ -398,6 +433,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     window.speechSynthesis?.cancel();
     void window.nefastide?.stopLive();
     clearReplay();
+    fileOnRef.current = false;
+    setFileOn(false);
+    setStarting(false);
+    setReadinessNote("");
+    setSummary(null);
+    setPoseKey("");
     screenRef.current = "home";
     runRef.current = "idle";
     lockedRef.current = false;
@@ -591,6 +632,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     samplesRef.current = [];
     tapsRef.current = [];
     replayOnRef.current = true;
+    fileOnRef.current = false;
+    setFileOn(false);
+    setSummary(null);
+    setPoseKey("");
+    setReadinessNote("");
     liveStartRef.current = Date.now();
     talkingRef.current = false;
     screenRef.current = "live";
@@ -625,10 +671,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     const pump = () => {
       if (!replayOnRef.current || screenRef.current !== "live") return;
       const moment = replayMoment(Date.now() - liveStartRef.current);
-      holdRef.current = moment.hold;
-      setHold(moment.hold);
+      holdRef.current = moment.quiet ? "" : moment.hold;
+      setHold(moment.quiet ? "" : moment.hold);
       talkingRef.current = moment.talking;
       setTalking(moment.talking);
+      if (moment.quiet) return;
       if (moment.hold === "frame") setStatusNote(translate(localeRef.current, "centerFace"));
       else if (moment.hold === "talk") setStatusNote(translate(localeRef.current, "talking"));
       else if (moment.hold === "move") setStatusNote(translate(localeRef.current, "holdStill"));
@@ -652,66 +699,180 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       return;
     }
     const gen = ++genRef.current;
-    clearReplay();
-    replayOnRef.current = false;
-    lockedRef.current = false;
-    acceptRef.current = true;
-    samplesRef.current = [];
-    saidWaitRef.current = false;
-    lastCountdownRef.current = null;
-    screenRef.current = "live";
-    runRef.current = "idle";
-    setEnded(false);
-    setScreen("live");
-    setRun("idle");
-    setBanner("");
-    setMetrics({ pulse: null, breathingRate: null, hrv: null });
-    setPreviewReady(false);
-    setCountdown(null);
-    setTideLocked(false);
-    setReadiness("");
-    setSignalHz(null);
-    setSignalLow(false);
-    const ready = await bridge.checkReadiness({ apiKey, breathingOnly });
-    if (gen !== genRef.current) return;
-    if (ready.message === "key-missing") {
-      say("keyMissing");
-      return;
+    setStarting(true);
+    try {
+      clearReplay();
+      replayOnRef.current = false;
+      fileOnRef.current = false;
+      setFileOn(false);
+      setBanner(translate(localeRef.current, "sdkStarting"));
+      const ready = await bridge.checkReadiness({ apiKey, breathingOnly });
+      if (gen !== genRef.current) return;
+      if (ready.message === "key-missing") {
+        setBanner(translate(localeRef.current, "keyMissing"));
+        say("keyMissing");
+        return;
+      }
+      const verdict = normalizeReadiness(ready.verdict);
+      setReadiness(verdict);
+      setReadinessNote(typeof ready.reason === "string" ? ready.reason : "");
+      if (verdict === "Blocked" || verdict === "Inconclusive") {
+        const key = verdict === "Blocked" ? "blocked" : "inconclusive";
+        setBanner(translate(localeRef.current, key));
+        say(key);
+        return;
+      }
+      if (verdict === "Limited") say("limitedContinue");
+      const started = await bridge.startLive({
+        apiKey,
+        cameraId,
+        breathingOnly,
+        showPreview,
+        adultConfirmed: true,
+        cameraConsent: true,
+      });
+      if (gen !== genRef.current) return;
+      if (!started.ok) {
+        const key = STATUS_KEY[started.message ?? ""] ?? "sessionError";
+        setBanner(translate(localeRef.current, key));
+        say(key);
+        return;
+      }
+      setSummary(null);
+      setPoseKey("");
+      lockedRef.current = false;
+      acceptRef.current = true;
+      samplesRef.current = [];
+      saidWaitRef.current = false;
+      lastCountdownRef.current = null;
+      screenRef.current = "live";
+      runRef.current = "calibrating";
+      setEnded(false);
+      setScreen("live");
+      setRun("calibrating");
+      setBanner("");
+      setMetrics({ pulse: null, breathingRate: null, hrv: null });
+      setPreviewReady(false);
+      setCountdown(null);
+      setTideLocked(false);
+      setSignalHz(null);
+      setSignalLow(false);
+      calibrationStartRef.current = Date.now();
+      liveStartRef.current = Date.now();
+      talkingRef.current = false;
+      holdRef.current = "";
+      setElapsedSec(0);
+      setSeenAt({ pulse: 0, breathingRate: 0, hrv: 0 });
+      setTalking(false);
+      setHold("");
+      say("calibrating");
+      startLoop();
+    } finally {
+      if (gen === genRef.current) setStarting(false);
     }
-    const verdict = normalizeReadiness(ready.verdict);
-    setReadiness(verdict);
-    if (verdict === "Blocked" || verdict === "Inconclusive") {
-      say(verdict === "Blocked" ? "blocked" : "inconclusive");
-      return;
-    }
-    if (verdict === "Limited") say("limitedContinue");
-    const started = await bridge.startLive({
-      apiKey,
-      cameraId,
-      breathingOnly,
-      showPreview,
-      adultConfirmed: true,
-      cameraConsent: true,
-    });
-    if (gen !== genRef.current) return;
-    if (!started.ok) {
-      const key = STATUS_KEY[started.message ?? ""] ?? "sessionError";
-      say(key);
-      return;
-    }
-    calibrationStartRef.current = Date.now();
-    liveStartRef.current = Date.now();
-    talkingRef.current = false;
-    holdRef.current = "";
-    setElapsedSec(0);
-    setSeenAt({ pulse: 0, breathingRate: 0, hrv: 0 });
-    setTalking(false);
-    setHold("");
-    runRef.current = "calibrating";
-    setRun("calibrating");
-    say("calibrating");
-    startLoop();
   }, [adultOk, apiKey, breathingOnly, cameraId, clearReplay, consent, say, showPreview, startLoop]);
+
+  const beginFile = useCallback(async () => {
+    if (!adultOk) {
+      say("adultFile");
+      return;
+    }
+    if (!videoExtensionOk(filePath)) {
+      setBanner(translate(localeRef.current, filePath.trim() ? "fileType" : "fileEmpty"));
+      say(filePath.trim() ? "fileType" : "fileEmpty");
+      return;
+    }
+    const bridge = window.nefastide;
+    if (!bridge?.isDesktop || !bridge.startRecordedFile) {
+      setBanner(translate(localeRef.current, "desktopOnly"));
+      say("desktopOnly");
+      return;
+    }
+    const gen = ++genRef.current;
+    setStarting(true);
+    try {
+      clearReplay();
+      replayOnRef.current = false;
+      setBanner(translate(localeRef.current, "fileStarting"));
+      const started = await bridge.startRecordedFile({
+        apiKey,
+        videoPath: filePath,
+        breathingOnly,
+        showPreview,
+        adultConfirmed: true,
+      });
+      if (gen !== genRef.current) return;
+      if (!started.ok) {
+        fileOnRef.current = false;
+        setFileOn(false);
+        const key = STATUS_KEY[started.message ?? ""] ?? "sessionError";
+        setBanner(translate(localeRef.current, key));
+        say(key);
+        return;
+      }
+      fileOnRef.current = true;
+      setFileOn(true);
+      setSummary(null);
+      setPoseKey("");
+      setReadinessNote("");
+      lockedRef.current = false;
+      acceptRef.current = true;
+      samplesRef.current = [];
+      saidWaitRef.current = false;
+      lastCountdownRef.current = null;
+      screenRef.current = "live";
+      runRef.current = "calibrating";
+      setEnded(false);
+      setScreen("live");
+      setRun("calibrating");
+      setBanner("");
+      setMetrics({ pulse: null, breathingRate: null, hrv: null });
+      setPreviewReady(false);
+      setCountdown(null);
+      setTideLocked(false);
+      setReadiness("");
+      setSignalHz(null);
+      setSignalLow(false);
+      calibrationStartRef.current = Date.now();
+      liveStartRef.current = Date.now();
+      talkingRef.current = false;
+      holdRef.current = "";
+      setElapsedSec(0);
+      setSeenAt({ pulse: 0, breathingRate: 0, hrv: 0 });
+      setTalking(false);
+      setHold("");
+      say("fileWaiting");
+      startLoop();
+    } finally {
+      if (gen === genRef.current) setStarting(false);
+    }
+  }, [adultOk, apiKey, breathingOnly, clearReplay, filePath, say, showPreview, startLoop]);
+
+  const chooseFile = useCallback(() => {
+    void window.nefastide?.pickVideoFile?.().then((result) => {
+      if (result?.ok && result.path) setFilePath(result.path);
+    });
+  }, []);
+
+  const readSdk = useCallback(async () => {
+    const bridge = window.nefastide;
+    if (!bridge?.describeSdk) return;
+    setSdkBusy(true);
+    const info = await bridge.describeSdk();
+    setSdkInfo(info);
+    setSdkBusy(false);
+  }, []);
+
+  const probeReady = useCallback(async () => {
+    const bridge = window.nefastide;
+    if (!bridge?.isDesktop) return;
+    setSdkBusy(true);
+    const ready = await bridge.checkReadiness({ apiKey, breathingOnly });
+    setReadiness(normalizeReadiness(ready.verdict));
+    setReadinessNote(typeof ready.reason === "string" ? ready.reason : "");
+    setSdkBusy(false);
+    if (ready.message === "key-missing") say("keyMissing");
+  }, [apiKey, breathingOnly, say]);
 
   const onSpace = useCallback(() => {
     const current = runRef.current;
@@ -780,6 +941,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     motion.addEventListener("change", apply);
     return () => motion.removeEventListener("change", apply);
   }, []);
+
+  useEffect(() => {
+    if (!desktop) return;
+    void readSdk();
+  }, [desktop, readSdk]);
 
   useEffect(() => {
     document.documentElement.lang = speechLang(locale);
@@ -881,16 +1047,32 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           return;
         }
         if (event.status === "running") return;
-        const key = STATUS_KEY[event.status];
-        if (!key) return;
-        acceptRef.current = event.status === "breathing-only" || event.status === "low-fps";
-        if (event.status !== "low-fps" && event.status !== "breathing-only") {
+        if (SOFT_STATUS.has(event.status)) {
+          acceptRef.current = true;
+          const softKey = STATUS_KEY[event.status];
+          if (softKey) {
+            setBanner(translate(localeRef.current, softKey));
+            if (event.status === "low-fps") apiRef.current.cueStatus("signalPaused", true);
+            else apiRef.current.say(softKey);
+          }
+          return;
+        }
+        if (event.status === "file-ended") {
+          acceptRef.current = false;
+          setEnded(true);
           runRef.current = "idle";
           setRun("idle");
+          apiRef.current.say("fileEnded");
+          return;
         }
+        const key = STATUS_KEY[event.status];
+        if (!key) return;
+        acceptRef.current = false;
+        runRef.current = "idle";
+        setRun("idle");
         if (event.status === "session-ended") setEnded(true);
-        if (event.status === "low-fps" || event.status === "session-ended") {
-          apiRef.current.cueStatus(event.status === "session-ended" ? "sessionEnded" : "signalPaused", true);
+        if (event.status === "session-ended") {
+          apiRef.current.cueStatus("sessionEnded", true);
           return;
         }
         apiRef.current.say(key);
@@ -898,7 +1080,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       }
       if (event.type === "validation") {
         const key = cueFromValidation(event.code, event.hint);
-        const framing = key === "faceCamera" || key === "onePerson" || key === "brighterLight" || key === "softerLight" || key === "moveCloser" || key === "moveBack";
+        const framing = key != null && FRAME_CUES.has(key);
         const moving = key === "holdStill";
         if (hintSaysTalking(event.code, event.hint)) {
           talkingRef.current = true;
@@ -908,13 +1090,14 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
           setStatusNote(translate(localeRef.current, "talking"));
           apiRef.current.cueStatus("signalPaused");
-        } else if (framing) {
+        } else if (framing && key) {
           holdRef.current = "frame";
           setHold("frame");
+          setPoseKey(key);
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
-          setStatusNote(translate(localeRef.current, "centerFace"));
+          setStatusNote(translate(localeRef.current, key));
           apiRef.current.cueStatus("signalPaused");
-          apiRef.current.say("centerFace");
+          sayCue(key);
           return;
         } else if (moving) {
           holdRef.current = "move";
@@ -927,8 +1110,19 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           holdRef.current = "";
           setTalking(false);
           setHold("");
+          setPoseKey("");
         }
         if (key) sayCue(key);
+        return;
+      }
+      if (event.type === "summary") {
+        if (replayOnRef.current) return;
+        const display = gatedDisplay(event.frame);
+        setSummary({
+          pulse: display.pulse,
+          breathingRate: display.breathingRate,
+          hrv: display.hrv,
+        });
         return;
       }
       if (event.type !== "metrics") return;
@@ -1079,6 +1273,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     setRememberKey(false);
     setHasSavedKey(false);
     setShowPreview(false);
+    setFilePath("");
     setCameraId("");
     setBreathingOnly(false);
     setConfirmDelete(false);
@@ -1090,9 +1285,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const display = amharic ? "font-ethiopic" : "font-display";
   const inSession = screen !== "home";
   const primary =
-    "min-h-11 rounded-full bg-sand px-5 text-base font-medium text-night hover:bg-sand-deep disabled:cursor-not-allowed disabled:opacity-50";
+    "min-h-11 rounded-full bg-sand px-5 text-base font-medium text-night hover:bg-sand-deep disabled:cursor-not-allowed disabled:bg-slate disabled:text-mist disabled:opacity-100";
   const quiet =
-    "min-h-11 rounded-full border border-line bg-deep px-5 text-base text-foam hover:bg-slate hover:border-sand disabled:cursor-not-allowed disabled:opacity-50";
+    "min-h-11 rounded-full border border-line bg-deep px-5 text-base text-foam hover:bg-slate hover:border-sand disabled:cursor-not-allowed disabled:bg-night disabled:text-mist disabled:opacity-100";
   const langOn = "bg-sand font-medium text-night";
   const langOff = "bg-transparent text-foam";
 
@@ -1110,7 +1305,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
 
   const phaseCaption = replayOn
     ? translate(locale, "sampleReplayNote")
-    : !inSession
+    : fileOn && screen === "live"
+      ? translate(locale, ended ? "fileEnded" : "fileWaiting")
+      : !inSession
       ? ""
       : run === "calibrating"
         ? banner
@@ -1143,6 +1340,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const warmDetail = (gate: { show: boolean; remainingSec: number }, stale: boolean, extra = "") => {
     if (stale) return translate(locale, "stale");
     if (extra) return extra;
+    if (replayOn && gate.show) return translate(locale, "scriptedValue");
     if (gate.remainingSec > 0) return formatWarm(locale, gate.remainingSec);
     return "";
   };
@@ -1161,7 +1359,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
 
   return (
     <div className={amharic ? "min-h-dvh text-foam font-ethiopic" : "min-h-dvh text-foam font-sans"}>
-      {replayOn ? <p className="sample-pin">{translate(locale, "samplePin")}</p> : null}
+      {replayOn || fileOn ? (
+        <p className={fileOn && !replayOn ? "sample-pin file-pin" : "sample-pin"} role="status">
+          {translate(locale, fileOn && !replayOn ? "filePin" : "samplePin")}
+        </p>
+      ) : null}
       {hosted ? <p className="browser-banner">{translate(locale, "browserBanner")}</p> : null}
       <p className="wellbeing-banner" role="note">
         {translate(locale, "wellbeingBanner")}
@@ -1190,8 +1392,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               <p className="text-sm leading-snug text-mist">{translate(locale, "tagline")}</p>
             </div>
             {screen === "live" ? (
-              <p className={replayOn ? "replay-badge" : "replay-badge mode-live"}>
-                {translate(locale, replayOn ? "sampleReplay" : "liveCamera")}
+              <p
+                className={
+                  replayOn ? "replay-badge" : fileOn ? "replay-badge mode-file" : "replay-badge mode-live"
+                }
+              >
+                {translate(locale, replayOn ? "sampleReplay" : fileOn ? "fileBadge" : "liveCamera")}
               </p>
             ) : null}
           </div>
@@ -1265,17 +1471,44 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   <button
                     type="button"
                     className={quiet}
-                    disabled={desktop && (!consent || !adultOk)}
+                    disabled={starting || (desktop && (!consent || !adultOk))}
                     onClick={() => {
                       void beginLive();
                     }}
                   >
                     {translate(locale, "liveAction")}
                   </button>
+                  {desktop ? (
+                    <button
+                      type="button"
+                      className={quiet}
+                      disabled={!adultOk || !filePath.trim()}
+                      onClick={() => {
+                        void beginFile();
+                      }}
+                    >
+                      {translate(locale, "fileAction")}
+                    </button>
+                  ) : null}
                 </div>
                 {desktop && !adultOk ? <p className="text-sm text-mist">{translate(locale, "adultRequired")}</p> : null}
                 {desktop && adultOk && !consent ? (
                   <p className="text-sm text-mist">{translate(locale, "agreeFirst")}</p>
+                ) : null}
+                <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "sampleReplayNote")}</p>
+                {desktop ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button type="button" className={quiet} onClick={chooseFile}>
+                      {translate(locale, "fileBrowse")}
+                    </button>
+                    <p className="text-sm leading-relaxed text-mist">
+                      {filePath.trim() ? filePath.trim().split(/[/\\]/).pop() : translate(locale, "fileEmpty")}
+                    </p>
+                  </div>
+                ) : null}
+                {desktop ? <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileNote")}</p> : null}
+                {desktop ? (
+                  <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileSession")}</p>
                 ) : null}
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -1296,7 +1529,6 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     {translate(locale, "sampleButton")}
                   </button>
                 </div>
-                <ShortcutHints locale={locale} />
                 <section aria-labelledby="disclosures" className="grid gap-2 text-sm leading-relaxed text-foam">
                   <h2 id="disclosures" className="text-base text-sand">
                     {translate(locale, "disclosures")}
@@ -1307,7 +1539,13 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                       {translate(locale, "cNetwork")}{" "}
                       <a
                         className="text-sand underline decoration-sand/40 underline-offset-4 hover:text-foam"
-                        href="https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy"
+                        href={PRIVACY_DOC}
+                        rel="noreferrer"
+                        onClick={(event) => {
+                          if (!window.nefastide?.openDoc) return;
+                          event.preventDefault();
+                          void window.nefastide.openDoc(PRIVACY_DOC);
+                        }}
                       >
                         presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy
                       </a>
@@ -1319,6 +1557,53 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   </ul>
                 </section>
                 <p className="text-sm leading-relaxed text-mist">{translate(locale, "captionsNote")}</p>
+                {desktop ? (
+                  <section className="sdk-panel" aria-labelledby="sdk-heading">
+                    <h2 id="sdk-heading" className="text-base text-sand">
+                      {translate(locale, "sdkRead")}
+                    </h2>
+                    <p className="text-sm leading-relaxed text-mist">{translate(locale, "sdkHonest")}</p>
+                    <div className="flex flex-wrap gap-3">
+                      <button type="button" className={quiet} disabled={sdkBusy} onClick={() => void readSdk()}>
+                        {translate(locale, "sdkRead")}
+                      </button>
+                      <button type="button" className={quiet} disabled={sdkBusy} onClick={() => void probeReady()}>
+                        {translate(locale, "sdkCheck")}
+                      </button>
+                    </div>
+                    <p className="text-sm leading-relaxed text-mist" role="status">
+                      {sdkBusy ? translate(locale, "sdkBusy") : sdkInfo ? "" : translate(locale, "sdkIdle")}
+                    </p>
+                    {sdkInfo ? (
+                      <dl className="sdk-grid">
+                        <dt>{translate(locale, "sdkVersion")}</dt>
+                        <dd>{sdkInfo.ok && sdkInfo.version ? sdkInfo.version : translate(locale, "sdkMissing")}</dd>
+                        <dt>{translate(locale, "sdkDecoder")}</dt>
+                        <dd>{translate(locale, sdkInfo.decodeMetrics ? "sdkYes" : "sdkNo")}</dd>
+                        <dt>{translate(locale, "fileBadge")}</dt>
+                        <dd>{translate(locale, sdkInfo.useFile ? "sdkYes" : "sdkNo")}</dd>
+                        <dt>{translate(locale, "sdkCameras")}</dt>
+                        <dd>{String(sdkInfo.cameras?.length ?? 0)}</dd>
+                        <dt>{translate(locale, "sdkCodes")}</dt>
+                        <dd>{(sdkInfo.requested ?? []).join(", ") || translate(locale, "sdkNo")}</dd>
+                        <dt>{translate(locale, "sdkDropped")}</dt>
+                        <dd>{String(sdkInfo.dropped ?? "")}</dd>
+                        <dt>{translate(locale, "sdkTelemetry")}</dt>
+                        <dd>{sdkInfo.telemetryOff ? "false" : translate(locale, "sdkNo")}</dd>
+                        <dt>{translate(locale, "sdkFilePace")}</dt>
+                        <dd>{String(sdkInfo.fileInterframeMs ?? "")}</dd>
+                        <dt>{translate(locale, "sdkFileCap")}</dt>
+                        <dd>{sdkInfo.fileMaxMs ? String(Math.round(sdkInfo.fileMaxMs / 1000)) : ""}</dd>
+                      </dl>
+                    ) : null}
+                    {readinessNote ? (
+                      <p className="text-sm leading-relaxed text-foam">
+                        <span className="text-sand">{translate(locale, "sdkReasonLabel")}: </span>
+                        {readinessNote}
+                      </p>
+                    ) : null}
+                  </section>
+                ) : null}
               </div>
             </div>
           ) : (
@@ -1326,7 +1611,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               <h1 className={`${display} text-3xl leading-snug`}>
                 {translate(
                   locale,
-                  replayOn ? "sampleReplay" : screen === "live" ? "liveTitle" : "timerTitle",
+                  replayOn ? "sampleReplay" : fileOn ? "fileBadge" : screen === "live" ? "liveTitle" : "timerTitle",
                 )}
               </h1>
               <TidePool
@@ -1351,8 +1636,14 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 <div className="status-bar" aria-label={translate(locale, "liveTitle")}>
                   <StatusPill
                     label={translate(locale, "statusCamera")}
-                    value={replayOn ? translate(locale, "sampleReplay") : cameraValue}
-                    tone={replayOn || readiness === "Ready" || readiness === "Limited" ? "steady" : "wait"}
+                    value={
+                      replayOn
+                        ? translate(locale, "sampleReplay")
+                        : fileOn
+                          ? translate(locale, "statusOff")
+                          : cameraValue
+                    }
+                    tone={replayOn || (!fileOn && (readiness === "Ready" || readiness === "Limited")) ? "steady" : "wait"}
                   />
                   <StatusPill
                     label={translate(locale, "breathWindow")}
@@ -1380,7 +1671,30 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               ) : null}
               {screen === "live" && paused ? (
                 <p className="replay-badge" role="status">
-                  {translate(locale, hold === "move" ? "holdStill" : hold === "frame" ? "centerFace" : "talking")}
+                  {translate(locale, hold === "move" ? "holdStill" : hold === "talk" ? "talking" : poseKey || "centerFace")}
+                </p>
+              ) : null}
+              {readinessNote && screen === "live" && !replayOn ? (
+                <p className="text-sm leading-relaxed text-foam">
+                  <span className="text-sand">{translate(locale, "sdkNote")}: </span>
+                  {readinessNote}
+                </p>
+              ) : null}
+              {summary && screen === "live" && !replayOn ? (
+                <p className="text-sm leading-relaxed text-foam" role="status">
+                  {translate(locale, "summaryLabel")}:{" "}
+                  {summary.pulse == null && summary.breathingRate == null && summary.hrv == null
+                    ? translate(locale, "summaryEmpty")
+                    : [
+                        summary.breathingRate != null
+                          ? `${translate(locale, "breathing")} ${Math.round(summary.breathingRate)}`
+                          : "",
+                        summary.pulse != null ? `${translate(locale, "pulse")} ${Math.round(summary.pulse)}` : "",
+                        summary.hrv != null ? `${translate(locale, "rhythmVar")} ${Math.round(summary.hrv)}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}{" "}
+                  {translate(locale, "summaryFromSdk")}
                 </p>
               ) : null}
               {screen === "live" && !replayOn ? (
@@ -1445,10 +1759,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     className={primary}
                     onClick={() => {
                       setEnded(false);
-                      void beginLive();
+                      if (fileOnRef.current) void beginFile();
+                      else void beginLive();
                     }}
                   >
-                    {translate(locale, "tryCamera")}
+                    {fileOn ? translate(locale, "fileAgain") : translate(locale, "tryCamera")}
                   </button>
                 ) : null}
                 <button
@@ -1460,7 +1775,6 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   {translate(locale, "audioPacer")}
                 </button>
               </div>
-              <ShortcutHints locale={locale} />
               <p className="text-sm leading-relaxed text-mist">{translate(locale, "noHistory")}</p>
             </div>
           )}
@@ -1534,6 +1848,39 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               </label>
               {hasSavedKey ? <p className="text-sm leading-relaxed text-mist">{translate(locale, "savedKey")}</p> : null}
               <p className="text-sm leading-relaxed text-mist">{translate(locale, "keyStays")}</p>
+            </section>
+            <section className="settings-section" aria-labelledby="file-heading">
+              <h3 id="file-heading">{translate(locale, "filePath")}</h3>
+              {desktop ? (
+                <>
+                  <label className="field">
+                    <span className="sr-only">{translate(locale, "filePath")}</span>
+                    <input
+                      type="text"
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-labelledby="file-heading"
+                      value={filePath}
+                      onChange={(event) => setFilePath(event.target.value.slice(0, 1024))}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={quiet}
+                    onClick={() => {
+                      void window.nefastide?.pickVideoFile?.().then((result) => {
+                        if (result?.ok && result.path) setFilePath(result.path);
+                      });
+                    }}
+                  >
+                    {translate(locale, "fileBrowse")}
+                  </button>
+                  <p className="text-sm leading-relaxed text-mist">{translate(locale, "fileNote")}</p>
+                  <p className="text-sm leading-relaxed text-mist">{translate(locale, "fileSession")}</p>
+                </>
+              ) : (
+                <p className="text-sm leading-relaxed text-mist">{translate(locale, "desktopOnly")}</p>
+              )}
             </section>
             <section className="settings-section" aria-labelledby="camera-heading">
               <h3 id="camera-heading">{translate(locale, "camera")}</h3>

@@ -11,6 +11,25 @@ export function consentAccepted(opts) {
 }
 
 /**
+ * A video file does not open the camera, so camera consent is not required.
+ * Age confirmation still is.
+ * @param {{ adultConfirmed?: unknown } | null | undefined} opts
+ */
+export function adultConfirmed(opts) {
+  return Boolean(opts) && opts.adultConfirmed === true;
+}
+
+/** The only external document this app will open. */
+export const PRIVACY_DOC_URL = "https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy";
+
+/**
+ * @param {unknown} url
+ */
+export function allowedDocUrl(url) {
+  return url === PRIVACY_DOC_URL;
+}
+
+/**
  * @param {unknown} retryCount
  * @returns {{ action: "give-up", status: "session-error" } | { action: "retry", status: "reconnecting", delayMs: number }}
  */
@@ -71,16 +90,30 @@ export function breathingFallback(input) {
   return input.status === "configuration" && input.breathingOnly !== true && input.alreadyUsed !== true;
 }
 
+/**
+ * Drop talking first, then pulse, then stop. Never invent a replacement signal.
+ * @param {{ status?: unknown, includeTalking?: unknown, breathingOnly?: unknown }} input
+ * @returns {{ action: "drop-talking" | "breathing-only" | "stop" }}
+ */
+export function metricAttemptPlan(input) {
+  if (!input || input.status !== "configuration") return { action: "stop" };
+  if (input.includeTalking === true) return { action: "drop-talking" };
+  if (input.breathingOnly !== true) return { action: "breathing-only" };
+  return { action: "stop" };
+}
+
 const FATAL = new Set(["configuration", "camera-unavailable", "key-rejected", "credits"]);
 
 /**
  * Map one SDK error onto the public status path.
- * Error 14 (session ended) must not schedule a reconnect.
+ * Error 14 (session ended) must not schedule a reconnect, even when retryable is true.
+ * A false retryable flag must not schedule a reconnect for any other code either.
  * @param {unknown} code
  * @param {unknown} message
  * @param {{ classify: (code: unknown, message: unknown) => string, onStatus: (status: string) => void, onStop: () => void, onReconnect: () => void }} handlers
+ * @param {unknown} [retryable]
  */
-export function handleSdkError(code, message, handlers) {
+export function handleSdkError(code, message, handlers, retryable) {
   const status = handlers.classify(code, message);
   if (status === "session-ended") {
     handlers.onStatus("session-ended");
@@ -88,6 +121,11 @@ export function handleSdkError(code, message, handlers) {
     return status;
   }
   if (status === "reconnecting") {
+    if (retryable === false) {
+      handlers.onStatus("session-error");
+      handlers.onStop();
+      return "session-error";
+    }
     handlers.onReconnect();
     return status;
   }
@@ -101,8 +139,8 @@ export function handleSdkError(code, message, handlers) {
  * @param {{ classify: (code: unknown, message: unknown) => string, onStatus: (status: string) => void, onStop: () => void, onReconnect: () => void }} handlers
  */
 export function bindSdkErrors(emitter, handlers) {
-  emitter.on("error", (code, message) => {
-    handleSdkError(code, message, handlers);
+  emitter.on("error", (code, message, retryable) => {
+    handleSdkError(code, message, handlers, retryable);
   });
 }
 

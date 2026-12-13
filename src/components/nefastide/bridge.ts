@@ -1,7 +1,8 @@
 export type BridgeEvent =
   | { type: "validation"; code: string | number; timestampUs: number; hint: string }
-  | { type: "readiness"; verdict: string }
+  | { type: "readiness"; verdict: string; reason?: string }
   | { type: "metrics"; frame: unknown; timestampUs: number }
+  | { type: "summary"; frame: unknown; timestampUs: number }
   | { type: "signal-rate"; hz: number | null; low: boolean }
   | { type: "status"; status: string }
   | { type: "preview"; width: number; height: number; rgba: Uint8Array }
@@ -14,9 +15,27 @@ export type DesktopBridge = {
     cameras: { id: string; name: string | null }[];
     message?: string;
   }>;
+  describeSdk: () => Promise<{
+    ok: boolean;
+    version?: string;
+    decodeMetrics?: boolean;
+    useFile?: boolean;
+    useCamera?: boolean;
+    requested?: number[];
+    breathingOnly?: number[];
+    dropped?: number;
+    cameras?: { id: string; name: string | null }[];
+    cameraMessage?: string;
+    telemetryOff?: boolean;
+    fileInterframeMs?: number;
+    fileMaxMs?: number;
+    message?: string;
+  }>;
+  openDoc: (url: string) => Promise<{ ok: boolean; message?: string }>;
   checkReadiness: (opts: { apiKey?: string; breathingOnly?: boolean }) => Promise<{
     ok: boolean;
     verdict: string;
+    reason?: string;
     message?: string;
   }>;
   startLive: (opts: {
@@ -30,6 +49,17 @@ export type DesktopBridge = {
     ok: boolean;
     message?: string;
   }>;
+  startRecordedFile: (opts: {
+    apiKey?: string;
+    videoPath?: string;
+    breathingOnly?: boolean;
+    showPreview?: boolean;
+    adultConfirmed?: boolean;
+  }) => Promise<{
+    ok: boolean;
+    message?: string;
+  }>;
+  pickVideoFile: () => Promise<{ ok: boolean; path?: string; message?: string }>;
   stopLive: () => Promise<{ ok: boolean }>;
   keyStatus: () => Promise<{ ok: boolean; hasSavedKey: boolean; message?: string }>;
   saveKey: (opts: { apiKey?: string; remember?: boolean }) => Promise<{

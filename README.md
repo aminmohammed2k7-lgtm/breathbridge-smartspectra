@@ -4,32 +4,37 @@ NefasTide is a desktop companion for mindful breathing, for adults 18 and older.
 
 Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.
 
-Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing runs in the Electron app on this computer, not in the browser. Do not treat the replay page as a camera session.
+Try the breath clock with no install: [Scripted Sample on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is a sine clock written in this app. It does not load `@smartspectra/node-sdk`, it does not play a video file, and it is not a camera session. Live camera sensing and SDK file playback run in the Electron app on this computer.
 
 ![Guided breathing tide](screenshots/tide-guiding.png)
 
-There are three modes:
+There are four modes:
 
 | Mode | Camera | Network | What it does |
 | --- | --- | --- | --- |
-| **Sample Replay Mode** | Never opens | Works offline, no API key | Plays a recorded breathing, pulse, and rhythm sample so the tide, stability pills, language switch, and audio pacer can be tried at once. The screen says Sample Replay Mode. |
+| **Scripted Sample** | Never opens | Works offline, no API key | Plays a sine clock written in this app so the tide, stability pills, language switch, and audio pacer can be tried at once. The gold pin says SCRIPTED SAMPLE. The numbers are fixtures, not measurements. |
+| **SDK file playback** | Never opens | Internet is required, only to validate the Presage API key and count credits | Desktop only. `useFile` reads a video you choose. Numbers appear only when the SDK emits them. A missing file does not start the SDK. Playback spacing of 33 ms and a 120 second cap are requests to the SDK, not measured results. |
 | **Live SDK mode** | Opens only after you confirm you are 18 or older and agree | Internet is required, only to validate the Presage API key and count credits | `@smartspectra/node-sdk` v3.5.0 reads supported signals on-device. Frames are not saved or uploaded. |
 | **Camera-free timer** | Never opens | Works offline | A Web Audio tide starts from a gentle pace, or from three breaths you mark yourself, then eases toward 6 breaths a minute. Those paces are guides you chose, not camera readings. |
 
-Live SDK mode does not work offline. If the network drops during Presage's key check, NefasTide says so, tears the old session down, and starts a new one when the check returns. It does not invent readings. A low frame rate that ends the SDK session (error 14, `kSustainedLowFrameRate`) is different: that session is finished, and NefasTide does not restart it on its own. The only way back is the Try the camera again button. Esc calls `stopAsync()` and then `destroy()`, each with a short timeout so the camera is released in under a second.
+Live SDK mode does not work offline. If the network drops during Presage's key check, NefasTide says so, tears the old session down, and starts a new one when the check returns. It does not invent readings. Error 14 on the error event is `kSustainedLowFrameRate`: that session is finished, and NefasTide does not restart it on its own, even when the SDK marks it retryable. Validation code 14 is a different event. It means the face is too far, and the coach says to come a little closer. It does not end the session. The only way back after error 14 is the Try the camera again button, or Play the file again when the input was a video. Esc calls `stopAsync()` and then `destroy()`, each with a short timeout so the camera is released in under a second.
 
 ## Quick start
 
-Two judge paths. Both start from this folder.
+Three judge paths. All start from this folder.
 
-**Replay, no camera and no key**
+**Scripted sample, no camera and no key**
 
 ```bash
 npm install
 npm start
 ```
 
-Choose Sample Replay Mode. The badge stays on the screen the whole time that sample is showing. No Presage key and no camera.
+Choose Scripted Sample. The badge stays on the screen the whole time that clock is showing. No Presage key and no camera. The pills that show a number also say they are scripted, not measured.
+
+**SDK file playback**
+
+Confirm you are 18 or older. Choose a local video in Settings, or with Choose a video file. Then choose Play a video file. The camera stays off. The pin says VIDEO FILE. If the SDK sends stable numbers, the same gates used for the camera decide whether they are shown. If it sends none, the pills stay on settling. The path is kept for the session only and is not written into page storage.
 
 **Live camera**
 
@@ -127,7 +132,7 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 ## Keyboard and captions
 
-- Space starts, pauses, or resumes. R toggles Sample Replay Mode. M toggles the eyes-closed status voice. L cycles language. Esc stops the camera.
+- Space starts, pauses, or resumes. R toggles the scripted sample. M toggles the eyes-closed status voice. L cycles language. Esc stops the camera.
 - Enter activates the focused control. Tab moves through the language switch, the 18+ confirmation, the camera agreement, and every action.
 - Captions stay on even if this device has no Amharic or Oromo voice. Speech uses the device speech engine (Web Speech API), not a cloud model. Phase changes are also announced with a polite live region.
 - Tide sound is synthesized in the browser with the Web Audio API. The tone rises on the inhale, holds steady, then falls on the exhale. A short chime marks in, hold, and out. Spoken coach says those three cues when "Speak in, hold, and out" is on, so a full session works with your eyes closed. The audio pacer button mutes the tone. M toggles the eyes-closed status voice. It does not stop the spoken in, hold, and out words.
@@ -148,7 +153,7 @@ NefasTide is a non-medical wellness tool for mindful breathing, for adults 18 an
 | SDK telemetry | The SDK is constructed with `enableTelemetry: false`. |
 | Optional AI services | None. Cues are written in this app and spoken by the operating system Web Speech API. |
 
-Live Camera and Sample Replay Mode stay separate. Sample Replay Mode never opens the camera and never needs a key. The header badge names the mode you are in.
+Live Camera, SDK file playback, and the scripted sample stay separate. The scripted sample never opens the camera and never needs a key. SDK file playback never opens the camera. The header badge names the mode you are in.
 
 Closing the window calls `destroy()`. If that method is missing, shutdown falls back to `stop()` with a short timeout so the window can close instead of waiting forever.
 
@@ -159,13 +164,15 @@ The Presage developer terms govern this companion. Presage gives no warranty for
 
 </details>
 
-## How Judges Can Test (2 Paths: Instant Sample Replay vs Live Camera)
+## How Judges Can Test
 
-Zero install: open [the browser replay](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). It starts in Sample Replay Mode. The gold pin says SAMPLE REPLAY. A banner says to run Electron locally for live camera sensing. No API key and no native SDK download.
+Zero install: open [the browser sample](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). It starts as a scripted clock. The gold pin says SCRIPTED SAMPLE. A banner says to run Electron locally for live camera sensing. No API key and no native SDK download. Do not treat any number on that page as an SDK result.
 
-Path 1, Instant Sample Replay. On the desktop app, press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode in English, and the same idea in Amharic or Afaan Oromo. The pinned badge says SAMPLE REPLAY. For a few seconds the badge says "Center face in soft light" and the metric pills say Warming up instead of a number. Pulse is labeled Pulse 12s, breathing Breath 30s, and heart rhythm variation HRV RMSSD 60s. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. If a shown number then gets no fresh sample for a few seconds, that pill turns grey and says it is not fresh. Eyes-closed status cues, on by default, speak "Camera signal paused, holding steady pace." and "Breathing signal locked." They wait at least 2.5 seconds between repeated warnings. The audio pacer rises on the inhale, holds, and falls on the exhale, with spoken in, hold, and out cues. Those three parts come from one phase clock. M toggles the status voice. L cycles English, Amharic, and Afaan Oromo.
+Path 1, Scripted Sample. On the desktop app, press Scripted Sample, or press R. No camera and no API key. The header says Scripted Sample in English, and the same idea in Amharic or Afaan Oromo. The pinned badge says SCRIPTED SAMPLE. For a few seconds the badge says "Center face in soft light" and the metric pills say Warming up instead of a number. Pulse is labeled Pulse 12s, breathing Breath 30s, and heart rhythm variation HRV RMSSD 60s. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. A quiet stretch sends nothing new, so a shown fixture can turn grey and say it is not fresh. Eyes-closed status cues, on by default, speak "Camera signal paused, holding steady pace." and "Breathing signal locked." They wait at least 2.5 seconds between repeated warnings. The audio pacer rises on the inhale, holds, and falls on the exhale, with spoken in, hold, and out cues. Those three parts come from one phase clock. M toggles the status voice. L cycles English, Amharic, and Afaan Oromo. Every shown fixture is labeled scripted, not measured.
 
-Path 2, Live Camera. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The header says Live Camera. The desktop app opens the camera at 1280x720, 30 fps. The same warm-up pills, framing pauses, and stale greying apply to the real sensor. Esc stops the camera at once. Close your eyes and follow the tone: it rises, holds, then falls. Spoken cues match those three parts when speech is left on.
+Path 2, SDK file playback. This is a real SDK input, and it is not the live camera. Confirm you are 18 or older, add a Presage key, and choose a video file on this computer. NefasTide calls `useFile`. It does not call `useCamera` on that path. `interframeDelayMs` is 33 and `maxDurationMs` is 120000. Those are requests so a clip plays near realtime and then stops. The SDK still measures frame rate from the file timestamps, not from the delay. Numbers appear only when the SDK emits them and they pass the same stability gates. An end-of-session summary, when the SDK sends one, is labeled "From the SDK, not typed in." A missing file, a URL, or a non-video name never constructs a session and never fills a number. Read the installed SDK on the home screen prints the package version, whether the decoder and `useFile` exist, the metric ids this app requests, and the camera list from `availableCameras()`. An empty camera list stays empty. That panel is not a pulse or breathing reading.
+
+Path 3, Live Camera. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The header says Live Camera. The desktop app opens the camera at 1280x720, 30 fps. Those are capture requests, not a measured frame rate. The same warm-up pills, framing pauses, and stale greying apply to the real sensor. Esc stops the camera at once. Close your eyes and follow the tone: it rises, holds, then falls. Spoken cues match those three parts when speech is left on.
 
 Also:
 
@@ -176,7 +183,7 @@ Also:
 
 ## Live validation sessions
 
-These four rows need a real 90 second SmartSpectra camera session. They are still pending. This revision does not include a camera recording, so lock time, metric cadence, frame rate, and Esc stop time are not filled in. Do not treat blank cells as results. A live camera demo video has not been recorded. Screenshots of the 18+ consent gate and Sample Replay Mode are in this folder. A live camera lock screenshot is not, because no live session was captured.
+These four rows need a real camera session on a person's face. They are still pending. This revision does not include a camera recording, so lock time, metric cadence, frame rate, and Esc stop time are not filled in. Do not treat blank cells as results. A live camera demo video has not been recorded. The scripted clock and SDK file playback do not fill this table. A file can only show numbers if you supply a video and the SDK emits them. Those numbers, if any, are file playback, not this table. Screenshots of the 18+ consent gate and the scripted sample are in this folder. A live camera lock screenshot is not, because no live session was captured.
 
 | Condition | Observed signal behavior | Tide behavior | Notes |
 | --- | --- | --- | --- |
@@ -187,7 +194,7 @@ These four rows need a real 90 second SmartSpectra camera session. They are stil
 
 ![18+ consent gate](screenshots/consent-gate.png)
 
-![Sample Replay Mode](screenshots/sample-replay.png)
+![Scripted sample](screenshots/sample-replay.png)
 
 A public DEV post for this repository was not found, so this file does not link one. Do not invent a submission URL.
 
@@ -200,13 +207,16 @@ A public DEV post for this repository was not found, so this file does not link 
 | `breathing.rate` | Shown only when stable is true and confidence is at least 45. Otherwise it stays on settling. |
 | `cardio.pulseRate` | Shown only when stable is true and confidence is at least 40. Otherwise it stays on settling. |
 | `cardio.hrv` | Shown as heart rhythm variation (HRV) only when stable is true and confidence is at least 50. Otherwise it stays on settling. |
+| `face.talking` (13) | Requested with the camera and file bundles. If the key refuses it, NefasTide drops it and says so. It is not shown as a number. Talking hides the other numbers. |
 | `ARTERIAL_PRESSURE_TRACE` (16) | Never requested. |
 
 ## Project layout
 
 - `electron/main.mjs`: window, context isolation, IPC, and the local server the window loads
 - `electron/preload.cjs`: desktop bridge on `window.nefastide`, IPC channels `nefastide:*`
-- `electron/smartspectra-session.mjs`: SDK lifecycle, safe camera selection, no frame storage
+- `src/sample-replay.mjs`: scripted sine clock, labeled in the UI, not an SDK reading
+- `src/recorded-file.mjs`: which local videos may be handed to `useFile`
+- `electron/smartspectra-session.mjs`: SDK lifecycle, camera or file input, safe camera selection, no frame storage
 - `src/pacer.mjs`: peak-to-peak period and the inhale, hold, and exhale clock
 - `src/stability-gate.mjs`: confidence gates, readiness, camera choice, rejected metrics
 - `src/signal-rate.mjs`: metric cadence and camera frame rate, kept separate

@@ -1,17 +1,19 @@
-import { app, BrowserWindow, ipcMain, session } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnvFile } from "./load-env.mjs";
 import { clearKey, hasSavedKey, readSavedKey, saveKey } from "./key-vault.mjs";
-import { consentAccepted } from "./session-policy.mjs";
+import { adultConfirmed, allowedDocUrl, consentAccepted } from "./session-policy.mjs";
 import {
   checkReadiness,
+  describeSdk,
   listCameras,
   setPreviewEnabled,
   shutdownSession,
   startLive,
+  startRecordedFile,
   stopLive,
 } from "./smartspectra-session.mjs";
 import { startStaticServer } from "./static-server.mjs";
@@ -86,7 +88,7 @@ function contentSecurityPolicy(origin) {
   return [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
+    "style-src 'self'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     connect,
@@ -197,6 +199,18 @@ function createWindow(origin) {
 }
 
 app.whenReady().then(async () => {
+  ipcMain.handle("nefastide:sdk-info", (event) => {
+    if (!trustedSender(event)) return { ok: false, message: "rejected", cameras: [], requested: [] };
+    return describeSdk();
+  });
+  ipcMain.handle("nefastide:open-doc", (event, url) => {
+    if (!trustedSender(event)) return { ok: false, message: "rejected" };
+    if (!allowedDocUrl(url)) return { ok: false, message: "blocked" };
+    return shell.openExternal(url).then(
+      () => ({ ok: true }),
+      () => ({ ok: false, message: "blocked" }),
+    );
+  });
   ipcMain.handle("nefastide:cameras", (event) => {
     if (!trustedSender(event)) return { ok: false, cameras: [], message: "rejected" };
     return listCameras();
@@ -209,6 +223,23 @@ app.whenReady().then(async () => {
     if (!trustedSender(event)) return { ok: false, message: "rejected" };
     if (!consentAccepted(opts)) return { ok: false, message: "consent-required" };
     return startLive(event.sender, withSavedKey(opts));
+  });
+  ipcMain.handle("nefastide:start-file", (event, opts) => {
+    if (!trustedSender(event)) return { ok: false, message: "rejected" };
+    if (!adultConfirmed(opts)) return { ok: false, message: "adult-required" };
+    return startRecordedFile(event.sender, withSavedKey(opts));
+  });
+  ipcMain.handle("nefastide:pick-file", async (event) => {
+    if (!trustedSender(event)) return { ok: false, message: "rejected" };
+    const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+    const options = {
+      title: "Video file",
+      properties: /** @type {const} */ (["openFile"]),
+      filters: [{ name: "Video", extensions: ["mp4", "mov", "mkv", "webm", "avi", "m4v"] }],
+    };
+    const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+    if (result.canceled || !result.filePaths?.[0]) return { ok: false, message: "file-cancelled" };
+    return { ok: true, path: result.filePaths[0] };
   });
   ipcMain.handle("nefastide:stop", (event) => {
     if (!trustedSender(event)) return { ok: false, message: "rejected" };

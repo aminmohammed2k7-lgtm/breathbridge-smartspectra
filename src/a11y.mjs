@@ -46,6 +46,8 @@ export function prefsWithoutKey(prefs) {
   if (!prefs || typeof prefs !== "object") return {};
   const copy = { ...prefs };
   delete copy.apiKey;
+  delete copy.filePath;
+  delete copy.videoPath;
   return copy;
 }
 
