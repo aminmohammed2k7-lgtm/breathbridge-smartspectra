@@ -2,6 +2,8 @@
 
 NefasTide is a desktop companion for mindful breathing, for adults 18 and older. It speaks and shows captions in English, Amharic, and Afaan Oromo. It is an everyday calm and accessibility tool. The app is NefasTide.
 
+Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing still needs the desktop app and a Presage key.
+
 ![Guided breathing tide](screenshots/tide-guiding.png)
 
 There are three modes:
@@ -33,7 +35,7 @@ Choose Sample Replay Mode. The badge stays on the screen the whole time that sam
 cp .env.example .env
 ```
 
-Put your Presage key in `.env` as `SMARTSPECTRA_API_KEY`, or paste it in Settings. Confirm you are 18 or older, agree to the camera, then choose Live companion. Pulse waits 12 seconds, breathing rate waits 30 seconds, and heart rhythm variation (HRV) waits 60 seconds. Each pill counts that wait down. Talking, or an unstable signal, hides the number.
+Put your Presage key in `.env` as `SMARTSPECTRA_API_KEY`, or paste it in Settings. Confirm you are 18 or older, agree to the camera, then choose Live companion. Pulse waits 12 seconds, breathing rate waits 30 seconds, and heart rhythm variation (HRV) waits 60 seconds. During that wait the pill says Warming up, not 0. Talking, or an unstable signal, hides the number.
 
 ## Setup
 
