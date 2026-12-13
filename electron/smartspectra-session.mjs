@@ -4,7 +4,7 @@ import {
   normalizeReadiness,
   selectCamera,
 } from "../src/stability-gate.mjs";
-import { SIGNAL_WINDOW_NS, signalRateLow, signalRateOrIdle } from "../src/signal-rate.mjs";
+import { CAMERA_FRAME_HZ, SIGNAL_WINDOW_NS, signalRateLow, signalRateOrIdle } from "../src/signal-rate.mjs";
 
 let sdk = null;
 let sender = null;
@@ -16,54 +16,80 @@ let sdkLive = false;
 let liveOpts = { apiKey: "", cameraId: "", breathingOnly: false };
 let chain = Promise.resolve();
 let probing = false;
+let lastVerdict = "";
 /** @type {bigint[]} */
 let signalStamps = [];
 let signalStarted = 0n;
-let signalLow = false;
 let lastRateEmit = 0n;
+/** @type {bigint[]} */
+let frameStamps = [];
+let frameStarted = 0n;
+let frameLow = false;
 let rateTimer = null;
 
 function resetSignalClock() {
   signalStamps = [];
   signalStarted = 0n;
-  signalLow = false;
   lastRateEmit = 0n;
+  frameStamps = [];
+  frameStarted = 0n;
+  frameLow = false;
   if (rateTimer) clearInterval(rateTimer);
   rateTimer = null;
+}
+
+function pruneStamps(stamps, now) {
+  const start = now - SIGNAL_WINDOW_NS;
+  while (stamps.length > 0 && stamps[0] <= start) stamps.shift();
 }
 
 function publishSignal(now) {
   const hz = signalRateOrIdle(signalStamps, now, signalStarted);
   const low = signalRateLow(hz);
-  if (low && !signalLow) {
-    signalLow = true;
-    send({ type: "status", status: "low-fps" });
-  } else if (hz != null && !low) {
-    signalLow = false;
-  }
   if (lastRateEmit !== 0n && now - lastRateEmit < 250_000_000n) return;
   lastRateEmit = now;
   send({ type: "signal-rate", hz, low });
+}
+
+function publishFrames(now) {
+  const hz = signalRateOrIdle(frameStamps, now, frameStarted);
+  const low = signalRateLow(hz, CAMERA_FRAME_HZ);
+  if (low && !frameLow) {
+    frameLow = true;
+    send({ type: "status", status: "low-fps" });
+  } else if (hz != null && !low) {
+    frameLow = false;
+  }
 }
 
 function noteSignalFrame() {
   const now = process.hrtime.bigint();
   if (signalStarted === 0n) signalStarted = now;
   signalStamps.push(now);
-  const start = now - SIGNAL_WINDOW_NS;
-  while (signalStamps.length > 0 && signalStamps[0] <= start) signalStamps.shift();
+  pruneStamps(signalStamps, now);
   publishSignal(now);
+}
+
+function noteCameraFrame() {
+  const now = process.hrtime.bigint();
+  if (frameStarted === 0n) frameStarted = now;
+  frameStamps.push(now);
+  pruneStamps(frameStamps, now);
+  publishFrames(now);
 }
 
 function armSignalWatch() {
   if (rateTimer) return;
-  if (signalStarted === 0n) signalStarted = process.hrtime.bigint();
+  const now = process.hrtime.bigint();
+  if (signalStarted === 0n) signalStarted = now;
+  if (frameStarted === 0n) frameStarted = now;
   rateTimer = setInterval(() => {
     if (!sdkLive) return;
-    const now = process.hrtime.bigint();
-    const start = now - SIGNAL_WINDOW_NS;
-    while (signalStamps.length > 0 && signalStamps[0] <= start) signalStamps.shift();
-    publishSignal(now);
+    const tick = process.hrtime.bigint();
+    pruneStamps(signalStamps, tick);
+    pruneStamps(frameStamps, tick);
+    publishSignal(tick);
+    publishFrames(tick);
   }, 500);
 }
 
@@ -78,7 +104,7 @@ function exclusive(task) {
 
 function send(payload) {
   if (!sender || sender.isDestroyed()) return;
-  sender.send("bb:event", payload);
+  sender.send("nefastide:event", payload);
 }
 
 function clearRetry() {
@@ -312,7 +338,7 @@ function scheduleReconnect() {
   send({ type: "status", status: "reconnecting" });
   const delay = Math.min(8000, 1500 * retryCount);
   retryTimer = setTimeout(() => {
-    void (async () => {
+    void exclusive(async () => {
       if (ticket !== generation) return;
       try {
         await restartSession();
@@ -323,7 +349,7 @@ function scheduleReconnect() {
         if (ticket !== generation) return;
         scheduleReconnect();
       }
-    })();
+    });
   }, delay);
 }
 
@@ -363,6 +389,9 @@ function wire(instance, decodeMetrics) {
     if (!frame) return;
     noteSignalFrame();
     send({ type: "metrics", frame, timestampUs: Number(timestampUs) || 0 });
+  });
+  instance.on?.("frameSentThrough", (sent) => {
+    if (sent === true) noteCameraFrame();
   });
   let lastPreview = 0;
   instance.on?.("videoOutput", (buf, width, height, stride, pixelFormat) => {
@@ -452,29 +481,52 @@ export function checkReadiness(opts = {}) {
   return exclusive(() => probeReadiness(opts));
 }
 
+async function readVerdict(instance) {
+  if (!instance || typeof instance.checkDeviceReadiness !== "function") {
+    return lastVerdict || "Inconclusive";
+  }
+  try {
+    const result = await Promise.race([
+      instance.checkDeviceReadiness(),
+      new Promise((_, reject) => {
+        setTimeout(() => reject(new Error("readiness-timeout")), 8000);
+      }),
+    ]);
+    const verdict = normalizeReadiness(result);
+    lastVerdict = verdict;
+    return verdict;
+  } catch {
+    return lastVerdict || "Inconclusive";
+  }
+}
+
 /**
  * @param {{ apiKey?: string, breathingOnly?: boolean }} opts
  */
 async function probeReadiness(opts) {
   const apiKey = resolveKey(opts.apiKey ?? "");
   if (!apiKey) return { ok: false, verdict: "Inconclusive", message: "key-missing" };
-  if (sdk || sdkLive || probing) return { ok: true, verdict: "Ready" };
+  if (sdk) {
+    const verdict = await readVerdict(sdk);
+    return { ok: true, verdict };
+  }
+  if (sdkLive || probing) return { ok: true, verdict: lastVerdict || "Inconclusive" };
   let instance = null;
   probing = true;
   try {
     const { sdkMod } = await loadSdk();
-    if (sdk || sdkLive) return { ok: true, verdict: "Ready" };
+    if (sdk || sdkLive) {
+      const verdict = sdk ? await readVerdict(sdk) : lastVerdict || "Inconclusive";
+      return { ok: true, verdict };
+    }
     const requestedMetrics = bundlePair(sdkMod, Boolean(opts.breathingOnly));
     instance = new sdkMod.SmartSpectraSDK({
       apiKey,
       requestedMetrics,
       enableTelemetry: false,
     });
-    const result =
-      typeof instance.checkDeviceReadiness === "function"
-        ? await instance.checkDeviceReadiness()
-        : "Inconclusive";
-    return { ok: true, verdict: normalizeReadiness(result) };
+    const verdict = await readVerdict(instance);
+    return { ok: true, verdict };
   } catch (error) {
     const status = classifySdkError(
       /** @type {{ code?: unknown }} */ (error)?.code,
@@ -598,7 +650,7 @@ async function stopLiveUnlocked(opts = {}) {
   sdk = null;
   sdkLive = false;
   if (!opts.silent && sender && !sender.isDestroyed()) {
-    sender.send("bb:event", { type: "stopped" });
+    sender.send("nefastide:event", { type: "stopped" });
   }
   await destroySdk(current);
   if (!opts.keepSender) sender = null;

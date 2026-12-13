@@ -7,8 +7,11 @@
 /** Rolling window, 3 seconds. */
 export const SIGNAL_WINDOW_NS = 3_000_000_000n;
 
-/** Below this, the live picture is too slow. A missing rate is not treated as slow. */
+/** Below this, metric packets are sparse. This is not a camera frame rate. */
 export const SIGNAL_STABILITY_HZ = 15;
+
+/** Camera frames from frameSentThrough. Presage cites about 25 to 30 fps. */
+export const CAMERA_FRAME_HZ = 25;
 
 /**
  * Events per second inside the rolling window.
@@ -33,10 +36,12 @@ export function signalRateHz(stamps, now, windowNs = SIGNAL_WINDOW_NS) {
 
 /**
  * @param {number | null} hz
+ * @param {number} [floor]
  * @returns {boolean}
  */
-export function signalRateLow(hz) {
-  return typeof hz === "number" && Number.isFinite(hz) && hz < SIGNAL_STABILITY_HZ;
+export function signalRateLow(hz, floor = SIGNAL_STABILITY_HZ) {
+  const limit = Number(floor);
+  return typeof hz === "number" && Number.isFinite(hz) && Number.isFinite(limit) && hz < limit;
 }
 
 /**

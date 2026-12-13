@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, session } from "electron";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,7 @@ let mainWindow = null;
 let serverChild = null;
 let serverOrigin = "";
 let allowUrl = (url) => typeof url === "string" && url.startsWith("data:text/html");
+let guardsReady = false;
 
 function reservePort() {
   return new Promise((resolve, reject) => {
@@ -55,6 +57,7 @@ function forceKill(child) {
 function killManagedServer() {
   const child = serverChild;
   serverChild = null;
+  serverOrigin = "";
   if (!child || child.exitCode != null) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
@@ -104,7 +107,33 @@ async function waitUntilUp(url) {
   return false;
 }
 
+function runNode(args) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, args, {
+      cwd: root,
+      stdio: "inherit",
+      windowsHide: true,
+    });
+    child.once("error", () => resolve(1));
+    child.once("exit", (code) => resolve(code ?? 1));
+  });
+}
+
+async function ensureBuilt() {
+  const marker = path.join(root, ".vercel", "output", "nitro.json");
+  if (existsSync(marker)) return true;
+  const code = await runNode([
+    path.join(root, "scripts", "with-app-env.mjs"),
+    path.join(root, "node_modules", "vite", "bin", "vite.js"),
+    "build",
+  ]);
+  return code === 0 && existsSync(marker);
+}
+
 async function startManagedServer() {
+  if (serverChild && serverOrigin) return serverOrigin;
+  const built = await ensureBuilt();
+  if (!built) return "";
   const port = await reservePort();
   const origin = `http://127.0.0.1:${port}`;
   serverChild = spawn(
@@ -112,7 +141,7 @@ async function startManagedServer() {
     [
       path.join(root, "scripts", "with-app-env.mjs"),
       path.join(root, "node_modules", "vite", "bin", "vite.js"),
-      "dev",
+      "preview",
       "--host",
       "127.0.0.1",
       "--port",
@@ -131,13 +160,27 @@ async function startManagedServer() {
   const up = await waitUntilUp(origin);
   if (!up) {
     await killManagedServer();
-    serverOrigin = "";
     return "";
   }
   return origin;
 }
 
+function setAllowedOrigin(origin) {
+  allowUrl = (url) => {
+    if (typeof url === "string" && url.startsWith("data:text/html")) return true;
+    if (!origin) return false;
+    try {
+      return new URL(url).origin === origin;
+    } catch {
+      return false;
+    }
+  };
+}
+
 function installGuards(origin) {
+  setAllowedOrigin(origin);
+  if (guardsReady) return;
+  guardsReady = true;
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false);
@@ -148,11 +191,11 @@ function installGuards(origin) {
   }
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:*",
+    "connect-src 'self' http://127.0.0.1:*",
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "object-src 'none'",
@@ -164,16 +207,6 @@ function installGuards(origin) {
     responseHeaders["Content-Security-Policy"] = [csp];
     callback({ responseHeaders });
   });
-
-  allowUrl = (url) => {
-    if (typeof url === "string" && url.startsWith("data:text/html")) return true;
-    if (!origin) return false;
-    try {
-      return new URL(url).origin === origin;
-    } catch {
-      return false;
-    }
-  };
 }
 
 function trustedSender(event) {
@@ -238,19 +271,19 @@ function createWindow(origin) {
 }
 
 app.whenReady().then(async () => {
-  ipcMain.handle("bb:cameras", (event) => {
+  ipcMain.handle("nefastide:cameras", (event) => {
     if (!trustedSender(event)) return { ok: false, cameras: [], message: "rejected" };
     return listCameras();
   });
-  ipcMain.handle("bb:readiness", (event, opts) => {
+  ipcMain.handle("nefastide:readiness", (event, opts) => {
     if (!trustedSender(event)) return { ok: false, verdict: "Inconclusive", message: "rejected" };
     return checkReadiness(opts ?? {});
   });
-  ipcMain.handle("bb:start", (event, opts) => {
+  ipcMain.handle("nefastide:start", (event, opts) => {
     if (!trustedSender(event)) return { ok: false, message: "rejected" };
     return startLive(event.sender, opts ?? {});
   });
-  ipcMain.handle("bb:stop", (event) => {
+  ipcMain.handle("nefastide:stop", (event) => {
     if (!trustedSender(event)) return { ok: false, message: "rejected" };
     return stopLive();
   });
@@ -259,7 +292,13 @@ app.whenReady().then(async () => {
   installGuards(origin);
   createWindow(origin);
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow(serverOrigin);
+    if (quitting) return;
+    if (BrowserWindow.getAllWindows().length > 0) return;
+    void (async () => {
+      const next = serverChild && serverOrigin ? serverOrigin : await startManagedServer();
+      installGuards(next);
+      createWindow(next);
+    })();
   });
 });
 

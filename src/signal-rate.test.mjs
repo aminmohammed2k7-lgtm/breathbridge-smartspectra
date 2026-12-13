@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CAMERA_FRAME_HZ,
   SIGNAL_STABILITY_HZ,
   SIGNAL_WINDOW_NS,
   signalRateHz,
@@ -28,6 +29,14 @@ test("a sparse window is below the stability floor and a single event is not a r
   assert.equal(signalRateLow(hz), true);
   assert.equal(signalRateHz([now], now), null);
   assert.equal(signalRateLow(null), false);
+});
+
+test("camera frames use a higher floor than metric cadence", () => {
+  assert.equal(CAMERA_FRAME_HZ, 25);
+  assert.equal(signalRateLow(20), false);
+  assert.equal(signalRateLow(20, CAMERA_FRAME_HZ), true);
+  assert.equal(signalRateLow(30, CAMERA_FRAME_HZ), false);
+  assert.equal(signalRateLow(null, CAMERA_FRAME_HZ), false);
 });
 
 test("after a full window with no arrivals the rate is measured as zero", () => {

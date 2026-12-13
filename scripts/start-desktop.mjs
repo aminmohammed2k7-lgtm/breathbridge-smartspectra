@@ -6,7 +6,6 @@ const electronPath = require("electron");
 
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-delete env.BREATHBRIDGE_RENDERER_URL;
 
 const child = spawn(electronPath, ["."], {
   stdio: "inherit",
