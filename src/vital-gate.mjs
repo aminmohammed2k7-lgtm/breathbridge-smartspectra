@@ -2,6 +2,7 @@
 /**
  * Per-signal warm-up. A number stays hidden until its own clock finishes,
  * and it stays hidden while the person is talking or the signal is missing.
+ * A value that stops arriving turns stale instead of looking live.
  */
 
 export const WARMUP_MS = Object.freeze({
@@ -9,6 +10,9 @@ export const WARMUP_MS = Object.freeze({
   breathingRate: 30_000,
   hrv: 60_000,
 });
+
+/** A few seconds without a fresh sample. */
+export const STALE_MS = 4_000;
 
 /**
  * @param {'pulse' | 'breathingRate' | 'hrv'} kind
@@ -30,6 +34,23 @@ export function vitalWindow(kind, elapsedMs, value, talking) {
     return { show: false, remainingSec };
   }
   return { show: true, remainingSec: 0 };
+}
+
+/**
+ * A value that was real, then went quiet. Never-seen stays false so warm-up
+ * can keep counting instead of looking stale.
+ * @param {unknown} seenAtMs
+ * @param {unknown} nowMs
+ * @param {number} [limitMs]
+ * @returns {boolean}
+ */
+export function metricStale(seenAtMs, nowMs, limitMs = STALE_MS) {
+  const seen = Number(seenAtMs);
+  const now = Number(nowMs);
+  const limit = Number(limitMs);
+  if (!Number.isFinite(seen) || seen <= 0) return false;
+  if (!Number.isFinite(now) || !Number.isFinite(limit) || limit <= 0) return false;
+  return now - seen > limit;
 }
 
 /**

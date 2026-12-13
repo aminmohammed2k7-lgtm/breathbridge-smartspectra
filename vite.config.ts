@@ -15,6 +15,16 @@ export default defineConfig(({ command, isPreview }) => ({
     port: 8081,
     strictPort: true,
   },
+  build: {
+    rolldownOptions: {
+      onLog(_level, log, defaultHandler) {
+        if (log.code === "MODULE_LEVEL_DIRECTIVE") return;
+        const message = typeof log.message === "string" ? log.message : "";
+        if (message.includes("debugName")) return;
+        defaultHandler(level, log);
+      },
+    },
+  },
   resolve: { tsconfigPaths: true },
   plugins: [
     tailwindcss(),

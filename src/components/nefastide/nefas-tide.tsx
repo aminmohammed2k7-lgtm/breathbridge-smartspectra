@@ -27,7 +27,7 @@ import {
   speechLang,
   translate,
 } from "@/i18n.mjs";
-import { hintSaysTalking, packetTalking, vitalWindow } from "@/vital-gate.mjs";
+import { hintSaysTalking, metricStale, packetTalking, vitalWindow } from "@/vital-gate.mjs";
 import { createTideAudio, type TideAudio } from "@/components/nefastide/tide-audio";
 import { TidePool, type TideHandle } from "@/components/nefastide/tide-pool";
 import type { BridgeEvent } from "@/components/nefastide/bridge";
@@ -99,11 +99,11 @@ function guideMotion(step: { phase: "inhale" | "exhale"; progress: number }): {
 } {
   const progress = Math.min(1, Math.max(0, step.progress));
   if (step.phase === "inhale") {
-    if (progress >= 0.88) return { name: "hold", swell: 1 };
-    return { name: "inhale", swell: smoothstep(progress / 0.88) };
+    if (progress >= 0.7) return { name: "hold", swell: 1 };
+    return { name: "inhale", swell: smoothstep(progress / 0.7) };
   }
-  if (progress <= 0.1) return { name: "hold", swell: 1 };
-  return { name: "exhale", swell: 1 - smoothstep((progress - 0.1) / 0.9) };
+  if (progress <= 0.2) return { name: "hold", swell: 1 };
+  return { name: "exhale", swell: 1 - smoothstep((progress - 0.2) / 0.8) };
 }
 
 function speakLine(text: string, locale: Locale) {
@@ -118,13 +118,14 @@ function speakLine(text: string, locale: Locale) {
 export function NefasTide() {
   const [locale, setLocale] = useState<Locale>("en");
   const [speech, setSpeech] = useState(true);
-  const [speakTide, setSpeakTide] = useState(false);
+  const [speakTide, setSpeakTide] = useState(true);
   const [sound, setSound] = useState(true);
   const [phaseChime, setPhaseChime] = useState(true);
   const [signalHz, setSignalHz] = useState<number | null>(null);
   const [signalLow, setSignalLow] = useState(false);
   const [statusNote, setStatusNote] = useState("");
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [seenAt, setSeenAt] = useState({ pulse: 0, breathingRate: 0, hrv: 0 });
   const [talking, setTalking] = useState(false);
   const [hold, setHold] = useState("");
   const [consent, setConsent] = useState(false);
@@ -288,12 +289,10 @@ export function NefasTide() {
       guidePhaseRef.current = motion.name;
       setGuidePhase(motion.name);
       setStatusNote(translate(localeRef.current, motion.name));
-      if (soundRef.current && phaseChimeRef.current && (motion.name === "inhale" || motion.name === "exhale")) {
-        audioRef.current?.chime(motion.name === "inhale");
+      if (soundRef.current && phaseChimeRef.current) {
+        audioRef.current?.chime(motion.name);
       }
-      const voicePhase =
-        speechRef.current &&
-        (speakTideRef.current || replayOnRef.current || screenRef.current === "timer");
+      const voicePhase = speechRef.current && speakTideRef.current;
       if (voicePhase) speakLine(translate(localeRef.current, motion.name), localeRef.current);
     }
     if (step.phase !== phaseRef.current) {
@@ -345,6 +344,7 @@ export function NefasTide() {
     setSignalHz(null);
     setSignalLow(false);
     setElapsedSec(0);
+    setSeenAt({ pulse: 0, breathingRate: 0, hrv: 0 });
     setTalking(false);
     setHold("");
     liveStartRef.current = 0;
@@ -464,6 +464,19 @@ export function NefasTide() {
           },
     );
     if (personTalking) return;
+    const nowSeen = Date.now();
+    setSeenAt((prev) => {
+      const next = {
+        pulse: display.pulse != null && display.pulse > 0 && nowSeen - prev.pulse > 250 ? nowSeen : prev.pulse,
+        breathingRate:
+          display.breathingRate != null && display.breathingRate > 0 && nowSeen - prev.breathingRate > 250
+            ? nowSeen
+            : prev.breathingRate,
+        hrv: display.hrv != null && display.hrv > 0 && nowSeen - prev.hrv > 250 ? nowSeen : prev.hrv,
+      };
+      if (next.pulse === prev.pulse && next.breathingRate === prev.breathingRate && next.hrv === prev.hrv) return prev;
+      return next;
+    });
     if (replayOnRef.current && lockedRef.current) return;
     const breathing = (frame as { breathing?: { upperTrace?: unknown } } | null)?.breathing;
     const extra = samplesFromTrace(breathing?.upperTrace, timestampUs);
@@ -523,6 +536,7 @@ export function NefasTide() {
     setSignalHz(null);
     setSignalLow(false);
     setElapsedSec(0);
+    setSeenAt({ pulse: 0, breathingRate: 0, hrv: 0 });
     setTalking(false);
     setHold("");
     holdRef.current = "";
@@ -604,6 +618,7 @@ export function NefasTide() {
     talkingRef.current = false;
     holdRef.current = "";
     setElapsedSec(0);
+    setSeenAt({ pulse: 0, breathingRate: 0, hrv: 0 });
     setTalking(false);
     setHold("");
     runRef.current = "calibrating";
@@ -879,7 +894,7 @@ export function NefasTide() {
     }
     setLocale("en");
     setSpeech(true);
-    setSpeakTide(false);
+    setSpeakTide(true);
     setSound(true);
     setPhaseChime(true);
     setApiKey("");
@@ -921,10 +936,18 @@ export function NefasTide() {
           : banner;
 
   const elapsedMs = elapsedSec * 1000;
+  const nowMs = Date.now();
   const paused = talking || hold !== "";
   const breathShown = vitalWindow("breathingRate", elapsedMs, paused ? null : metrics.breathingRate, paused);
   const pulseShown = vitalWindow("pulse", elapsedMs, paused ? null : metrics.pulse, paused);
   const hrvShown = vitalWindow("hrv", elapsedMs, paused ? null : metrics.hrv, paused);
+  const breathStale = breathShown.show && metricStale(seenAt.breathingRate, nowMs);
+  const pulseStale = pulseShown.show && metricStale(seenAt.pulse, nowMs);
+  const hrvStale = hrvShown.show && metricStale(seenAt.hrv, nowMs);
+  const vitalTone = (shown: boolean, stale: boolean): "steady" | "wait" | "stale" => {
+    if (!shown || paused) return "wait";
+    return stale ? "stale" : "steady";
+  };
   const vitalText = (gate: { show: boolean; remainingSec: number }, value: number | null) => {
     if (gate.show && value != null && value > 0 && !paused) return String(Math.round(value));
     if (gate.remainingSec > 0) return formatWarm(locale, gate.remainingSec);
@@ -1123,18 +1146,26 @@ export function NefasTide() {
                   <StatusPill
                     label={translate(locale, "breathing")}
                     value={vitalText(breathShown, metrics.breathingRate)}
-                    detail={tideLocked && breathShown.show && !paused ? translate(locale, "breathLocked") : ""}
-                    tone={breathShown.show && !paused ? "steady" : "wait"}
+                    detail={
+                      breathStale
+                        ? translate(locale, "stale")
+                        : tideLocked && breathShown.show && !paused
+                          ? translate(locale, "breathLocked")
+                          : ""
+                    }
+                    tone={vitalTone(breathShown.show, breathStale)}
                   />
                   <StatusPill
                     label={translate(locale, "pulse")}
                     value={vitalText(pulseShown, metrics.pulse)}
-                    tone={pulseShown.show && !paused ? "steady" : "wait"}
+                    detail={pulseStale ? translate(locale, "stale") : ""}
+                    tone={vitalTone(pulseShown.show, pulseStale)}
                   />
                   <StatusPill
                     label={translate(locale, "rhythmVar")}
                     value={vitalText(hrvShown, metrics.hrv)}
-                    tone={hrvShown.show && !paused ? "steady" : "wait"}
+                    detail={hrvStale ? translate(locale, "stale") : ""}
+                    tone={vitalTone(hrvShown.show, hrvStale)}
                   />
                 </div>
               ) : null}
@@ -1369,7 +1400,7 @@ function StatusPill({
 }: {
   label: string;
   value: string;
-  tone: "steady" | "wait";
+  tone: "steady" | "wait" | "stale";
   detail?: string;
 }) {
   return (

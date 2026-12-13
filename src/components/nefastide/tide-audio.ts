@@ -1,7 +1,9 @@
+export type TidePhaseCue = "inhale" | "hold" | "exhale";
+
 export type TideAudio = {
   resume: () => Promise<void>;
   setSwell: (swell: number) => void;
-  chime: (high: boolean) => void;
+  chime: (phase: TidePhaseCue) => void;
   stop: () => void;
 };
 
@@ -59,21 +61,27 @@ export function createTideAudio(): TideAudio {
       },
       setSwell(swell: number) {
         if (closed) return;
-        const amount = Math.min(1, Math.max(0, swell));
         const now = ctx.currentTime;
+        if (!(swell > 0)) {
+          oscGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          noiseGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          return;
+        }
+        const amount = Math.min(1, Math.max(0, swell));
         const pitch = 128 + amount * 128;
         osc.frequency.setTargetAtTime(pitch, now, 0.09);
         oscGain.gain.setTargetAtTime(0.01 + amount * 0.055, now, 0.07);
         noiseGain.gain.setTargetAtTime(0.02 + amount * 0.1, now, 0.12);
         filter.frequency.setTargetAtTime(180 + amount * 460, now, 0.1);
       },
-      chime(high: boolean) {
+      chime(phase: TidePhaseCue) {
         if (closed || ctx.state !== "running") return;
         const now = ctx.currentTime;
         const tone = ctx.createOscillator();
         const gain = ctx.createGain();
+        const pitch = phase === "inhale" ? 523.25 : phase === "hold" ? 392 : 349.23;
         tone.type = "sine";
-        tone.frequency.setValueAtTime(high ? 523.25 : 349.23, now);
+        tone.frequency.setValueAtTime(pitch, now);
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.exponentialRampToValueAtTime(0.028, now + 0.045);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
