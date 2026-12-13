@@ -1482,7 +1482,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     <button
                       type="button"
                       className={quiet}
-                      disabled={!adultOk || !filePath.trim()}
+                      disabled={starting || !adultOk || !videoExtensionOk(filePath)}
                       onClick={() => {
                         void beginFile();
                       }}
@@ -1501,12 +1501,17 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     <button type="button" className={quiet} onClick={chooseFile}>
                       {translate(locale, "fileBrowse")}
                     </button>
-                    <p className="text-sm leading-relaxed text-mist">
+                    <p className="file-name text-sm leading-relaxed text-mist">
                       {filePath.trim() ? filePath.trim().split(/[/\\]/).pop() : translate(locale, "fileEmpty")}
                     </p>
                   </div>
                 ) : null}
-                {desktop ? <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileNote")}</p> : null}
+                {desktop && adultOk && filePath.trim() && !videoExtensionOk(filePath) ? (
+                  <p className="text-sm text-mist">{translate(locale, "fileType")}</p>
+                ) : null}
+                {desktop ? (
+                  <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileNote")}</p>
+                ) : null}
                 {desktop ? (
                   <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileSession")}</p>
                 ) : null}
@@ -1571,30 +1576,49 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                         {translate(locale, "sdkCheck")}
                       </button>
                     </div>
-                    <p className="text-sm leading-relaxed text-mist" role="status">
-                      {sdkBusy ? translate(locale, "sdkBusy") : sdkInfo ? "" : translate(locale, "sdkIdle")}
-                    </p>
-                    {sdkInfo ? (
+                    {sdkBusy || !sdkInfo ? (
+                      <p className="text-sm leading-relaxed text-mist" role="status">
+                        {sdkBusy ? translate(locale, "sdkBusy") : translate(locale, "sdkIdle")}
+                      </p>
+                    ) : null}
+                    {sdkInfo && !sdkInfo.ok ? (
+                      <p className="text-sm leading-relaxed text-foam" role="status">
+                        {translate(locale, "sdkMissing")}
+                      </p>
+                    ) : null}
+                    {sdkInfo?.ok ? (
                       <dl className="sdk-grid">
                         <dt>{translate(locale, "sdkVersion")}</dt>
-                        <dd>{sdkInfo.ok && sdkInfo.version ? sdkInfo.version : translate(locale, "sdkMissing")}</dd>
+                        <dd>{sdkInfo.version || translate(locale, "sdkNo")}</dd>
                         <dt>{translate(locale, "sdkDecoder")}</dt>
                         <dd>{translate(locale, sdkInfo.decodeMetrics ? "sdkYes" : "sdkNo")}</dd>
-                        <dt>{translate(locale, "fileBadge")}</dt>
+                        <dt>useFile</dt>
                         <dd>{translate(locale, sdkInfo.useFile ? "sdkYes" : "sdkNo")}</dd>
+                        <dt>useCamera</dt>
+                        <dd>{translate(locale, sdkInfo.useCamera ? "sdkYes" : "sdkNo")}</dd>
                         <dt>{translate(locale, "sdkCameras")}</dt>
-                        <dd>{String(sdkInfo.cameras?.length ?? 0)}</dd>
+                        <dd>
+                          {sdkInfo.cameraMessage
+                            ? translate(locale, "sdkCamerasUnavailable")
+                            : String(sdkInfo.cameras?.length ?? 0)}
+                        </dd>
                         <dt>{translate(locale, "sdkCodes")}</dt>
                         <dd>{(sdkInfo.requested ?? []).join(", ") || translate(locale, "sdkNo")}</dd>
                         <dt>{translate(locale, "sdkDropped")}</dt>
                         <dd>{String(sdkInfo.dropped ?? "")}</dd>
-                        <dt>{translate(locale, "sdkTelemetry")}</dt>
-                        <dd>{sdkInfo.telemetryOff ? "false" : translate(locale, "sdkNo")}</dd>
                         <dt>{translate(locale, "sdkFilePace")}</dt>
                         <dd>{String(sdkInfo.fileInterframeMs ?? "")}</dd>
                         <dt>{translate(locale, "sdkFileCap")}</dt>
                         <dd>{sdkInfo.fileMaxMs ? String(Math.round(sdkInfo.fileMaxMs / 1000)) : ""}</dd>
                       </dl>
+                    ) : null}
+                    {sdkInfo?.ok ? (
+                      <p className="text-sm leading-relaxed text-mist">{translate(locale, "sdkTelemetry")}</p>
+                    ) : null}
+                    {readiness ? (
+                      <p className="text-sm leading-relaxed text-foam">
+                        {translate(locale, "statusCamera")}: {cameraValue}
+                      </p>
                     ) : null}
                     {readinessNote ? (
                       <p className="text-sm leading-relaxed text-foam">
@@ -1640,7 +1664,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                       replayOn
                         ? translate(locale, "sampleReplay")
                         : fileOn
-                          ? translate(locale, "statusOff")
+                          ? translate(locale, "fileCamera")
                           : cameraValue
                     }
                     tone={replayOn || (!fileOn && (readiness === "Ready" || readiness === "Limited")) ? "steady" : "wait"}
@@ -1702,6 +1726,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   {translate(locale, "signalRate")}:{" "}
                   {signalHz == null ? translate(locale, "signalRateIdle") : `${signalHz.toFixed(1)} / s`}
                   {signalLow ? ` ${translate(locale, "metricSlow")}` : ""}
+                </p>
+              ) : null}
+              {screen === "live" && !replayOn && sdkInfo?.ok && sdkInfo.version ? (
+                <p className="text-sm leading-relaxed text-mist">
+                  {translate(locale, "sdkVersion")}: {sdkInfo.version}
                 </p>
               ) : null}
               {screen === "live" && !replayOn && showPreview ? (
@@ -1860,6 +1889,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                       spellCheck={false}
                       autoComplete="off"
                       aria-labelledby="file-heading"
+                      aria-describedby="file-note"
                       value={filePath}
                       onChange={(event) => setFilePath(event.target.value.slice(0, 1024))}
                     />
@@ -1875,7 +1905,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   >
                     {translate(locale, "fileBrowse")}
                   </button>
-                  <p className="text-sm leading-relaxed text-mist">{translate(locale, "fileNote")}</p>
+                  <p id="file-note" className="text-sm leading-relaxed text-mist">
+                    {translate(locale, "fileNote")}
+                  </p>
                   <p className="text-sm leading-relaxed text-mist">{translate(locale, "fileSession")}</p>
                 </>
               ) : (

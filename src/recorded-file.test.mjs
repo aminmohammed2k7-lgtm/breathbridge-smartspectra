@@ -19,6 +19,14 @@ test("a video on disk can be handed to the SDK, and nothing else can", () => {
   assert.equal(FILE_MAX_MS, 120_000);
 });
 
+test("file playback numbers are requests, not a measured rate or length", () => {
+  assert.equal(FILE_INTERFRAME_MS, 33);
+  assert.equal(FILE_MAX_MS, 120_000);
+  const blob = JSON.stringify({ FILE_INTERFRAME_MS, FILE_MAX_MS });
+  assert.equal(blob.includes("pulse"), false);
+  assert.equal(blob.includes("fps"), false);
+});
+
 test("the file plan has no pulse, breathing, or rhythm number", () => {
   const plan = recordedFilePlan({ path: "/tmp/session.webm", exists: true, isFile: true });
   const blob = JSON.stringify(plan);

@@ -12,6 +12,7 @@ import {
   metricsForSession,
   normalizeReadiness,
   pacerMayFollow,
+  readinessDetail,
   selectCamera,
 } from "./stability-gate.mjs";
 
@@ -165,4 +166,28 @@ test("sdk errors become short public statuses without the raw message", () => {
   assert.equal(classifySdkError("nope", "nope"), "session-error");
   const status = classifySdkError("kNetworkError", "secret-key-value");
   assert.equal(status.includes("secret"), false);
+});
+
+test("talking is requested alone, and a readiness reason is only the SDK string", () => {
+  const breathing = [0, 1, 2];
+  const cardio = [15, 16, 17];
+  const full = metricsForSession({ breathingMetrics: breathing, cardioMetrics: cardio }, false, {
+    includeTalking: true,
+  });
+  assert.deepEqual(full, [0, 1, 2, 15, 17, 13]);
+  assert.equal(full.includes(11), false);
+  assert.equal(full.includes(12), false);
+  assert.equal(full.includes(14), false);
+  assert.equal(full.includes(16), false);
+  const quiet = metricsForSession({ breathingMetrics: breathing, cardioMetrics: cardio }, true, {
+    includeTalking: true,
+  });
+  assert.deepEqual(quiet, breathing);
+  assert.deepEqual(readinessDetail({ verdict: "Ready", reason: "  soft light  " }), {
+    verdict: "Ready",
+    reason: "soft light",
+  });
+  assert.deepEqual(readinessDetail({ status: "ready" }), { verdict: "Ready", reason: "" });
+  assert.equal(readinessDetail(null).reason, "");
+  assert.equal(JSON.stringify(readinessDetail({ verdict: "Limited", reason: "dim" })).includes("pulse"), false);
 });

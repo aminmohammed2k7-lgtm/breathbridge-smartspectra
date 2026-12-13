@@ -185,6 +185,8 @@ Also:
 
 These four rows need a real camera session on a person's face. They are still pending. This revision does not include a camera recording, so lock time, metric cadence, frame rate, and Esc stop time are not filled in. Do not treat blank cells as results. A live camera demo video has not been recorded. The scripted clock and SDK file playback do not fill this table. A file can only show numbers if you supply a video and the SDK emits them. Those numbers, if any, are file playback, not this table. Screenshots of the 18+ consent gate and the scripted sample are in this folder. A live camera lock screenshot is not, because no live session was captured.
 
+What only a camera recording by Amin can fix: a measured lock time, a measured metric cadence, a measured frame rate, a measured Esc stop time, and a demo video of a real face driving the tide. Code, tests, and the scripted clock cannot supply those.
+
 | Condition | Observed signal behavior | Tide behavior | Notes |
 | --- | --- | --- | --- |
 | Even diffuse daylight | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |

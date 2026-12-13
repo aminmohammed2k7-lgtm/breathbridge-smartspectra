@@ -12,6 +12,7 @@ import {
   consentAccepted,
   createGenerationLock,
   frameToRgba,
+  handleSdkError,
   isDecoderMissing,
   metricAttemptPlan,
   reconnectPlan,
@@ -149,6 +150,24 @@ test("a missing metrics decoder throws instead of returning the raw buffer", () 
   const decode = (buf) => buf;
   assert.equal(requireDecoder(decode), decode);
   assert.equal(isDecoderMissing(new Error("other")), false);
+});
+
+test("a non-retryable error does not schedule a reconnect", () => {
+  const seen = [];
+  const status = handleSdkError(
+    5,
+    "network",
+    {
+      classify: classifySdkError,
+      onStatus: (next) => seen.push(next),
+      onStop: () => seen.push("stop"),
+      onReconnect: () => seen.push("reconnect"),
+    },
+    false,
+  );
+  assert.equal(status, "session-error");
+  assert.deepEqual(seen, ["session-error", "stop"]);
+  assert.equal(seen.includes("reconnect"), false);
 });
 
 test("preview frames are small RGBA buffers, not base64 bitmaps", () => {

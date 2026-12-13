@@ -658,12 +658,20 @@ html[lang="am-ET"] .settings-section h3 {
 
 .field input,
 .field select {
+  width: 100%;
   min-height: 2.75rem;
   border-radius: 0.8rem;
   border: 1px solid var(--color-line);
   background: var(--color-night);
   color: var(--color-foam);
   padding: 0.4rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.file-name {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .noscript-card {
