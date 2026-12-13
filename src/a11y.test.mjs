@@ -5,6 +5,7 @@ import {
   escapeAction,
   homeBlockNote,
   meterValue,
+  modeCopyKey,
   prefsWithoutKey,
   spaceKeyAction,
   splitLegacyPrefs,
@@ -21,14 +22,46 @@ test("the tide meter uses a continuous swell, not a binary inhale flag", () => {
 });
 
 test("a disabled home action names the reason, and a ready one does not", () => {
-  assert.equal(homeBlockNote({ kind: "live", desktop: true, adultOk: false, consent: true }), "adultRequired");
-  assert.equal(homeBlockNote({ kind: "live", desktop: true, adultOk: true, consent: false }), "agreeFirst");
+  assert.equal(
+    homeBlockNote({ kind: "live", desktop: true, adultOk: false, consent: true }),
+    "adultRequired",
+  );
+  assert.equal(
+    homeBlockNote({ kind: "live", desktop: true, adultOk: true, consent: false }),
+    "agreeFirst",
+  );
   assert.equal(homeBlockNote({ kind: "live", desktop: true, adultOk: true, consent: true }), "");
-  assert.equal(homeBlockNote({ kind: "live", desktop: false, adultOk: false, consent: false }), "");
-  assert.equal(homeBlockNote({ kind: "file", adultOk: false, fileNamed: true, extensionOk: true }), "adultFile");
-  assert.equal(homeBlockNote({ kind: "file", adultOk: true, fileNamed: false, extensionOk: false }), "fileEmpty");
-  assert.equal(homeBlockNote({ kind: "file", adultOk: true, fileNamed: true, extensionOk: false }), "fileType");
-  assert.equal(homeBlockNote({ kind: "file", adultOk: true, fileNamed: true, extensionOk: true }), "");
+  assert.equal(
+    homeBlockNote({ kind: "live", desktop: false, adultOk: false, consent: false }),
+    "hostedLive",
+  );
+  assert.equal(
+    homeBlockNote({ kind: "file", adultOk: false, fileNamed: true, extensionOk: true }),
+    "adultFile",
+  );
+  assert.equal(
+    homeBlockNote({ kind: "file", adultOk: true, fileNamed: false, extensionOk: false }),
+    "fileEmpty",
+  );
+  assert.equal(
+    homeBlockNote({ kind: "file", adultOk: true, fileNamed: true, extensionOk: false }),
+    "fileType",
+  );
+  assert.equal(
+    homeBlockNote({ kind: "file", adultOk: true, fileNamed: true, extensionOk: true }),
+    "",
+  );
+});
+
+test("a video file does not reuse the camera-pause line", () => {
+  assert.equal(modeCopyKey("signalPaused", true), "fileSignal");
+  assert.equal(modeCopyKey("metricSlow", true), "fileMetricSlow");
+  assert.equal(modeCopyKey("sessionError", true), "fileSessionError");
+  assert.equal(modeCopyKey("sessionEnded", true), "fileSessionEnded");
+  assert.equal(modeCopyKey("stopped", true), "fileStopped");
+  assert.equal(modeCopyKey("lowFps", true), "lowFps");
+  assert.equal(modeCopyKey("signalPaused", false), "signalPaused");
+  assert.equal(modeCopyKey("stopped", false), "stopped");
 });
 
 test("reduced motion uses the standard media query", () => {
@@ -63,7 +96,12 @@ test("space is prevented outside fields and does not toggle under settings", () 
 });
 
 test("saved preferences drop the API key, including a legacy copy", () => {
-  const stored = prefsWithoutKey({ locale: "am", apiKey: "secret-key", filePath: "/home/a/clip.mp4", sound: true });
+  const stored = prefsWithoutKey({
+    locale: "am",
+    apiKey: "secret-key",
+    filePath: "/home/a/clip.mp4",
+    sound: true,
+  });
   assert.equal("apiKey" in stored, false);
   assert.equal("filePath" in stored, false);
   assert.equal(stored.locale, "am");

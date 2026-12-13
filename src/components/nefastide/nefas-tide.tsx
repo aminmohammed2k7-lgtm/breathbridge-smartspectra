@@ -38,6 +38,7 @@ import {
   escapeAction,
   homeBlockNote,
   meterValue,
+  modeCopyKey,
   prefsWithoutKey,
   spaceKeyAction,
   splitLegacyPrefs,
@@ -99,7 +100,13 @@ const FRAME_CUES = new Set([
   "faceHigher",
 ]);
 
-const SOFT_STATUS = new Set(["breathing-only", "low-fps", "talking-off", "sdk-starting", "file-starting"]);
+const SOFT_STATUS = new Set([
+  "breathing-only",
+  "low-fps",
+  "talking-off",
+  "sdk-starting",
+  "file-starting",
+]);
 
 function loadPrefs(): Record<string, unknown> {
   try {
@@ -145,6 +152,11 @@ function speakLine(text: string, locale: Locale) {
   window.speechSynthesis.speak(utterance);
 }
 
+function describedBy(...ids: Array<string | false | undefined>) {
+  const value = ids.filter(Boolean).join(" ");
+  return value || undefined;
+}
+
 export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const [locale, setLocale] = useState<Locale>("en");
   const [speech, setSpeech] = useState(true);
@@ -165,13 +177,18 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const [replayOn, setReplayOn] = useState(false);
   const [fileOn, setFileOn] = useState(false);
   const [filePath, setFilePath] = useState("");
-  const [starting, setStarting] = useState(false);
+  const [pending, setPending] = useState<"" | "live" | "file">("");
+  const starting = pending !== "";
   const [sdkBusy, setSdkBusy] = useState(false);
-  const [sdkInfo, setSdkInfo] = useState<Awaited<ReturnType<DesktopBridge["describeSdk"]>> | null>(null);
-  const [readinessNote, setReadinessNote] = useState("");
-  const [summary, setSummary] = useState<{ pulse: number | null; breathingRate: number | null; hrv: number | null } | null>(
+  const [sdkInfo, setSdkInfo] = useState<Awaited<ReturnType<DesktopBridge["describeSdk"]>> | null>(
     null,
   );
+  const [readinessNote, setReadinessNote] = useState("");
+  const [summary, setSummary] = useState<{
+    pulse: number | null;
+    breathingRate: number | null;
+    hrv: number | null;
+  } | null>(null);
   const [poseKey, setPoseKey] = useState("");
   const [cameraId, setCameraId] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -194,7 +211,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const [tideLocked, setTideLocked] = useState(false);
   const [pace, setPace] = useState("");
   const [countdown, setCountdown] = useState<number | null>(null);
-  const [metrics, setMetrics] = useState<{ pulse: number | null; breathingRate: number | null; hrv: number | null }>({
+  const [metrics, setMetrics] = useState<{
+    pulse: number | null;
+    breathingRate: number | null;
+    hrv: number | null;
+  }>({
     pulse: null,
     breathingRate: null,
     hrv: null,
@@ -237,6 +258,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const tideRef = useRef<TideHandle | null>(null);
   const replayOnRef = useRef(false);
   const fileOnRef = useRef(false);
+  const stopKindRef = useRef<"camera" | "file" | "script">("script");
   const replayTimerRef = useRef<number | null>(null);
   const liveStartRef = useRef(0);
   const talkingRef = useRef(false);
@@ -288,26 +310,26 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     [say],
   );
 
-  const cueStatus = useCallback(
-    (key: string, force = false) => {
-      const now = Date.now();
-      if (!force && now - lastStatusAtRef.current < 2500) return;
-      lastStatusAtRef.current = now;
-      const line = translate(localeRef.current, key);
-      setCoach(line);
-      setStatusNote(line);
-      if (!statusCuesRef.current || !mediaReadyRef.current) return;
-      speakLine(line, localeRef.current);
-      const kind = key === "breathLocked" ? "lock" : "warn";
-      try {
-        if (!audioRef.current) audioRef.current = createTideAudio();
-        void audioRef.current.resume().then(() => audioRef.current?.statusChime(kind)).catch(() => {});
-      } catch {
-        /* audio can wait for a gesture */
-      }
-    },
-    [],
-  );
+  const cueStatus = useCallback((key: string, force = false) => {
+    const now = Date.now();
+    if (!force && now - lastStatusAtRef.current < 2500) return;
+    lastStatusAtRef.current = now;
+    const line = translate(localeRef.current, key);
+    setCoach(line);
+    setStatusNote(line);
+    if (!statusCuesRef.current || !mediaReadyRef.current) return;
+    speakLine(line, localeRef.current);
+    const kind = key === "breathLocked" ? "lock" : "warn";
+    try {
+      if (!audioRef.current) audioRef.current = createTideAudio();
+      void audioRef.current
+        .resume()
+        .then(() => audioRef.current?.statusChime(kind))
+        .catch(() => {});
+    } catch {
+      /* audio can wait for a gesture */
+    }
+  }, []);
 
   const confirmStop = useCallback(() => {
     try {
@@ -327,7 +349,10 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     } catch {
       /* no audio device */
     }
-    const line = translate(localeRef.current, "stopped");
+    const line = translate(
+      localeRef.current,
+      modeCopyKey("stopped", stopKindRef.current === "file"),
+    );
     setCoach(line);
     setStatusNote(line);
     if (statusCuesRef.current) speakLine(line, localeRef.current);
@@ -348,71 +373,74 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     }
   }, []);
 
-  const tick = useCallback((now: number) => {
-    if (runRef.current !== "guiding" && runRef.current !== "calibrating") {
-      rafRef.current = null;
-      return;
-    }
-    rafRef.current = requestAnimationFrame(tick);
-    if (liveStartRef.current) {
-      const sec = Math.floor((Date.now() - liveStartRef.current) / 1000);
-      setElapsedSec((current) => (current === sec ? current : sec));
-    }
-    if (runRef.current === "calibrating") {
-      const remaining = calibrationRemaining(calibrationStartRef.current, Date.now(), false);
-      const seconds = Math.ceil(remaining / 1000);
-      const progress = 1 - remaining / CALIBRATION_MS;
-      tideRef.current?.setSettle(Math.min(1, Math.max(0, progress)));
-      tideRef.current?.setLevel(0.22, 0, false);
-      if (seconds !== lastCountdownRef.current) {
-        const first = lastCountdownRef.current == null;
-        lastCountdownRef.current = seconds;
-        setCountdown(seconds);
-        if (first || seconds === 0 || seconds % 10 === 0) {
-          setStatusNote(formatSettle(localeRef.current, seconds));
-        }
-        if (seconds === 0 && !saidWaitRef.current) {
-          saidWaitRef.current = true;
-          say("waiting");
-        }
+  const tick = useCallback(
+    (now: number) => {
+      if (runRef.current !== "guiding" && runRef.current !== "calibrating") {
+        rafRef.current = null;
+        return;
       }
-      return;
-    }
-    tideRef.current?.setSettle(null);
-    let elapsed = now - anchorRef.current;
-    if (elapsed >= periodRef.current) {
-      periodRef.current = nextGuidedPeriodMs(periodRef.current);
-      anchorRef.current = now;
-      elapsed = 0;
-    }
-    const step = breathPhase(elapsed, periodRef.current);
-    const swell = swellFor(step.phase, step.progress);
-    const meter = meterRef.current;
-    if (meter) {
-      const next = String(meterValue(swell));
-      if (meter.getAttribute("aria-valuenow") !== next) meter.setAttribute("aria-valuenow", next);
-    }
-    if (!reducedRef.current) driftRef.current += 0.012;
-    tideRef.current?.setLevel(0.16 + swell * 0.78, driftRef.current, !reducedRef.current);
-    if (soundRef.current) audioRef.current?.setSwell(swell);
-    if (step.phase !== guidePhaseRef.current) {
-      guidePhaseRef.current = step.phase;
-      phaseRef.current = step.phase;
-      setGuidePhase(step.phase);
-      setPhase(step.phase);
-      setStatusNote(translate(localeRef.current, step.phase));
-      if (soundRef.current && phaseChimeRef.current) {
-        audioRef.current?.chime(step.phase);
+      rafRef.current = requestAnimationFrame(tick);
+      if (liveStartRef.current) {
+        const sec = Math.floor((Date.now() - liveStartRef.current) / 1000);
+        setElapsedSec((current) => (current === sec ? current : sec));
       }
-      const voicePhase = speechRef.current && speakTideRef.current;
-      if (voicePhase) speakLine(translate(localeRef.current, step.phase), localeRef.current);
-    }
-    const bpm = breathsPerMin(periodRef.current);
-    if (bpm != null) {
-      const line = `${translate(localeRef.current, "guidedPace")} ${bpm.toFixed(1)} ${translate(localeRef.current, "perMinute")}`;
-      setPace((current) => (current === line ? current : line));
-    }
-  }, [say]);
+      if (runRef.current === "calibrating") {
+        const remaining = calibrationRemaining(calibrationStartRef.current, Date.now(), false);
+        const seconds = Math.ceil(remaining / 1000);
+        const progress = 1 - remaining / CALIBRATION_MS;
+        tideRef.current?.setSettle(Math.min(1, Math.max(0, progress)));
+        tideRef.current?.setLevel(0.22, 0, false);
+        if (seconds !== lastCountdownRef.current) {
+          const first = lastCountdownRef.current == null;
+          lastCountdownRef.current = seconds;
+          setCountdown(seconds);
+          if (first || seconds === 0 || seconds % 10 === 0) {
+            setStatusNote(formatSettle(localeRef.current, seconds));
+          }
+          if (seconds === 0 && !saidWaitRef.current) {
+            saidWaitRef.current = true;
+            say("waiting");
+          }
+        }
+        return;
+      }
+      tideRef.current?.setSettle(null);
+      let elapsed = now - anchorRef.current;
+      if (elapsed >= periodRef.current) {
+        periodRef.current = nextGuidedPeriodMs(periodRef.current);
+        anchorRef.current = now;
+        elapsed = 0;
+      }
+      const step = breathPhase(elapsed, periodRef.current);
+      const swell = swellFor(step.phase, step.progress);
+      const meter = meterRef.current;
+      if (meter) {
+        const next = String(meterValue(swell));
+        if (meter.getAttribute("aria-valuenow") !== next) meter.setAttribute("aria-valuenow", next);
+      }
+      if (!reducedRef.current) driftRef.current += 0.012;
+      tideRef.current?.setLevel(0.16 + swell * 0.78, driftRef.current, !reducedRef.current);
+      if (soundRef.current) audioRef.current?.setSwell(swell);
+      if (step.phase !== guidePhaseRef.current) {
+        guidePhaseRef.current = step.phase;
+        phaseRef.current = step.phase;
+        setGuidePhase(step.phase);
+        setPhase(step.phase);
+        setStatusNote(translate(localeRef.current, step.phase));
+        if (soundRef.current && phaseChimeRef.current) {
+          audioRef.current?.chime(step.phase);
+        }
+        const voicePhase = speechRef.current && speakTideRef.current;
+        if (voicePhase) speakLine(translate(localeRef.current, step.phase), localeRef.current);
+      }
+      const bpm = breathsPerMin(periodRef.current);
+      if (bpm != null) {
+        const line = `${translate(localeRef.current, "guidedPace")} ${bpm.toFixed(1)} ${translate(localeRef.current, "perMinute")}`;
+        setPace((current) => (current === line ? current : line));
+      }
+    },
+    [say],
+  );
 
   const startLoop = useCallback(() => {
     if (rafRef.current != null) return;
@@ -427,6 +455,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   }, []);
 
   const stopAll = useCallback(() => {
+    stopKindRef.current =
+      fileOnRef.current && !replayOnRef.current
+        ? "file"
+        : replayOnRef.current
+          ? "script"
+          : "camera";
     genRef.current += 1;
     stopLoop();
     audioRef.current?.stop();
@@ -436,7 +470,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     clearReplay();
     fileOnRef.current = false;
     setFileOn(false);
-    setStarting(false);
+    setPending("");
     setReadinessNote("");
     setSummary(null);
     setPoseKey("");
@@ -557,68 +591,87 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     if (statusCuesRef.current) cueStatus("resumed", true);
   }, [cueStatus, ensureAudio, startLoop]);
 
-  const applyMetrics = useCallback((frame: unknown, timestampUs: number) => {
-    if (!acceptRef.current || screenRef.current !== "live") return;
-    if (holdRef.current) {
-      setMetrics({ pulse: null, breathingRate: null, hrv: null });
-      return;
-    }
-    const display = gatedDisplay(frame);
-    const personTalking = packetTalking(frame) || talkingRef.current;
-    if (packetTalking(frame)) {
-      talkingRef.current = true;
-      setTalking(true);
-    } else if (frame && typeof frame === "object" && "talking" in frame && frame.talking === false) {
-      talkingRef.current = false;
-      setTalking(false);
-    }
-    setMetrics(
-      personTalking
-        ? { pulse: null, breathingRate: null, hrv: null }
-        : {
-            pulse: display.pulse,
-            breathingRate: display.breathingRate,
-            hrv: display.hrv,
-          },
-    );
-    if (personTalking) return;
-    const nowSeen = Date.now();
-    setSeenAt((prev) => {
-      const next = {
-        pulse: display.pulse != null && display.pulse > 0 && nowSeen - prev.pulse > 250 ? nowSeen : prev.pulse,
-        breathingRate:
-          display.breathingRate != null && display.breathingRate > 0 && nowSeen - prev.breathingRate > 250
-            ? nowSeen
-            : prev.breathingRate,
-        hrv: display.hrv != null && display.hrv > 0 && nowSeen - prev.hrv > 250 ? nowSeen : prev.hrv,
-      };
-      if (next.pulse === prev.pulse && next.breathingRate === prev.breathingRate && next.hrv === prev.hrv) return prev;
-      return next;
-    });
-    if (replayOnRef.current && lockedRef.current) return;
-    const breathing = (frame as { breathing?: { upperTrace?: unknown } } | null)?.breathing;
-    const extra = samplesFromTrace(breathing?.upperTrace, timestampUs);
-    if (extra.length > 0) {
-      samplesRef.current.push(...extra);
-      const latest = extra[extra.length - 1]?.t ?? 0;
-      samplesRef.current = samplesRef.current.filter((sample) => sample.t >= latest - 45_000);
-    }
-    if (lockedRef.current) return;
-    if (!display.feedsPacer || !pacerMayFollow(display.feedsPacer)) return;
-    const period = settledBreathPeriod(peakToPeakIntervals(samplesRef.current));
-    if (period == null) return;
-    lockedRef.current = true;
-    setTideLocked(true);
-    periodRef.current = period;
-    anchorRef.current = performance.now();
-    runRef.current = "guiding";
-    setRun("guiding");
-    setCountdown(null);
-    setStatusNote(translate(localeRef.current, "breathLocked"));
-    cueStatus("breathLocked", true);
-    void ensureAudio();
-    startLoop();
-  }, [cueStatus, ensureAudio, startLoop]);
+  const applyMetrics = useCallback(
+    (frame: unknown, timestampUs: number) => {
+      if (!acceptRef.current || screenRef.current !== "live") return;
+      if (holdRef.current) {
+        setMetrics({ pulse: null, breathingRate: null, hrv: null });
+        return;
+      }
+      const display = gatedDisplay(frame);
+      const personTalking = packetTalking(frame) || talkingRef.current;
+      if (packetTalking(frame)) {
+        talkingRef.current = true;
+        setTalking(true);
+      } else if (
+        frame &&
+        typeof frame === "object" &&
+        "talking" in frame &&
+        frame.talking === false
+      ) {
+        talkingRef.current = false;
+        setTalking(false);
+      }
+      setMetrics(
+        personTalking
+          ? { pulse: null, breathingRate: null, hrv: null }
+          : {
+              pulse: display.pulse,
+              breathingRate: display.breathingRate,
+              hrv: display.hrv,
+            },
+      );
+      if (personTalking) return;
+      const nowSeen = Date.now();
+      setSeenAt((prev) => {
+        const next = {
+          pulse:
+            display.pulse != null && display.pulse > 0 && nowSeen - prev.pulse > 250
+              ? nowSeen
+              : prev.pulse,
+          breathingRate:
+            display.breathingRate != null &&
+            display.breathingRate > 0 &&
+            nowSeen - prev.breathingRate > 250
+              ? nowSeen
+              : prev.breathingRate,
+          hrv:
+            display.hrv != null && display.hrv > 0 && nowSeen - prev.hrv > 250 ? nowSeen : prev.hrv,
+        };
+        if (
+          next.pulse === prev.pulse &&
+          next.breathingRate === prev.breathingRate &&
+          next.hrv === prev.hrv
+        )
+          return prev;
+        return next;
+      });
+      if (replayOnRef.current && lockedRef.current) return;
+      const breathing = (frame as { breathing?: { upperTrace?: unknown } } | null)?.breathing;
+      const extra = samplesFromTrace(breathing?.upperTrace, timestampUs);
+      if (extra.length > 0) {
+        samplesRef.current.push(...extra);
+        const latest = extra[extra.length - 1]?.t ?? 0;
+        samplesRef.current = samplesRef.current.filter((sample) => sample.t >= latest - 45_000);
+      }
+      if (lockedRef.current) return;
+      if (!display.feedsPacer || !pacerMayFollow(display.feedsPacer)) return;
+      const period = settledBreathPeriod(peakToPeakIntervals(samplesRef.current));
+      if (period == null) return;
+      lockedRef.current = true;
+      setTideLocked(true);
+      periodRef.current = period;
+      anchorRef.current = performance.now();
+      runRef.current = "guiding";
+      setRun("guiding");
+      setCountdown(null);
+      setStatusNote(translate(localeRef.current, "breathLocked"));
+      cueStatus("breathLocked", true);
+      void ensureAudio();
+      startLoop();
+    },
+    [cueStatus, ensureAudio, startLoop],
+  );
 
   const startReplay = useCallback(() => {
     genRef.current += 1;
@@ -700,7 +753,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       return;
     }
     const gen = ++genRef.current;
-    setStarting(true);
+    setPending("live");
     try {
       clearReplay();
       replayOnRef.current = false;
@@ -769,7 +822,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       say("calibrating");
       startLoop();
     } finally {
-      if (gen === genRef.current) setStarting(false);
+      if (gen === genRef.current) setPending("");
     }
   }, [adultOk, apiKey, breathingOnly, cameraId, clearReplay, consent, say, showPreview, startLoop]);
 
@@ -790,7 +843,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       return;
     }
     const gen = ++genRef.current;
-    setStarting(true);
+    setPending("file");
     try {
       clearReplay();
       replayOnRef.current = false;
@@ -806,7 +859,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       if (!started.ok) {
         fileOnRef.current = false;
         setFileOn(false);
-        const key = STATUS_KEY[started.message ?? ""] ?? "sessionError";
+        const key = modeCopyKey(STATUS_KEY[started.message ?? ""] ?? "sessionError", true);
         setBanner(translate(localeRef.current, key));
         say(key);
         return;
@@ -845,7 +898,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       say("fileWaiting");
       startLoop();
     } finally {
-      if (gen === genRef.current) setStarting(false);
+      if (gen === genRef.current) setPending("");
     }
   }, [adultOk, apiKey, breathingOnly, clearReplay, filePath, say, showPreview, startLoop]);
 
@@ -912,7 +965,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   useEffect(() => {
     const legacy = splitLegacyPrefs(loadPrefs());
     const stored = legacy.prefs as Partial<Prefs>;
-    if (stored.locale === "am" || stored.locale === "om" || stored.locale === "en") setLocale(stored.locale);
+    if (stored.locale === "am" || stored.locale === "om" || stored.locale === "en")
+      setLocale(stored.locale);
     if (typeof stored.speech === "boolean") setSpeech(stored.speech);
     if (typeof stored.speakTide === "boolean") setSpeakTide(stored.speakTide);
     if (typeof stored.sound === "boolean") setSound(stored.sound);
@@ -1026,7 +1080,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         if (replayOnRef.current) return;
         setSignalHz(typeof event.hz === "number" ? event.hz : null);
         setSignalLow(event.low);
-        if (event.low) apiRef.current.cueStatus(fileOnRef.current ? "fileSignal" : "metricSlow");
+        if (event.low) {
+          apiRef.current.cueStatus(
+            modeCopyKey("metricSlow", fileOnRef.current && !replayOnRef.current),
+          );
+        }
         return;
       }
       if (event.type === "readiness") {
@@ -1057,7 +1115,10 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           if (softKey) {
             setBanner(translate(localeRef.current, softKey));
             if (event.status === "low-fps") {
-              apiRef.current.cueStatus(fileOnRef.current ? "fileSignal" : "signalPaused", true);
+              apiRef.current.cueStatus(
+                modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
+                true,
+              );
             } else apiRef.current.say(softKey);
           }
           return;
@@ -1072,15 +1133,19 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         }
         const key = STATUS_KEY[event.status];
         if (!key) return;
+        const spoken = modeCopyKey(key, fileOnRef.current && !replayOnRef.current);
         acceptRef.current = false;
         runRef.current = "idle";
         setRun("idle");
         if (event.status === "session-ended" || event.status === "session-error") setEnded(true);
         if (event.status === "session-ended") {
-          apiRef.current.cueStatus("sessionEnded", true);
+          apiRef.current.cueStatus(
+            modeCopyKey("sessionEnded", fileOnRef.current && !replayOnRef.current),
+            true,
+          );
           return;
         }
-        apiRef.current.say(key);
+        apiRef.current.say(spoken);
         return;
       }
       if (event.type === "validation") {
@@ -1094,14 +1159,18 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           setHold("talk");
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
           setStatusNote(translate(localeRef.current, "talking"));
-          apiRef.current.cueStatus("signalPaused");
+          apiRef.current.cueStatus(
+            modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
+          );
         } else if (framing && key) {
           holdRef.current = "frame";
           setHold("frame");
           setPoseKey(key);
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
           setStatusNote(translate(localeRef.current, key));
-          apiRef.current.cueStatus("signalPaused");
+          apiRef.current.cueStatus(
+            modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
+          );
           sayCue(key);
           return;
         } else if (moving) {
@@ -1109,7 +1178,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           setHold("move");
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
           setStatusNote(translate(localeRef.current, "holdStill"));
-          apiRef.current.cueStatus("signalPaused");
+          apiRef.current.cueStatus(
+            modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
+          );
         } else if (key === "ready") {
           talkingRef.current = false;
           holdRef.current = "";
@@ -1176,7 +1247,14 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         if (action.toggle) apiRef.current.onSpace();
         return;
       }
-      if (event.key !== "m" && event.key !== "M" && event.key !== "r" && event.key !== "R" && event.key !== "l" && event.key !== "L") {
+      if (
+        event.key !== "m" &&
+        event.key !== "M" &&
+        event.key !== "r" &&
+        event.key !== "R" &&
+        event.key !== "l" &&
+        event.key !== "L"
+      ) {
         return;
       }
       if (isField(event.target) || settingsRef.current) return;
@@ -1313,17 +1391,22 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     : fileOn && screen === "live"
       ? translate(locale, ended ? "fileEnded" : "fileWaiting")
       : !inSession
-      ? ""
-      : run === "calibrating"
-        ? banner
-        : run === "guiding"
-          ? pace
-          : banner;
+        ? ""
+        : run === "calibrating"
+          ? banner
+          : run === "guiding"
+            ? pace
+            : banner;
 
   const elapsedMs = elapsedSec * 1000;
   const nowMs = Date.now();
   const paused = talking || hold !== "";
-  const breathShown = vitalWindow("breathingRate", elapsedMs, paused ? null : metrics.breathingRate, paused);
+  const breathShown = vitalWindow(
+    "breathingRate",
+    elapsedMs,
+    paused ? null : metrics.breathingRate,
+    paused,
+  );
   const pulseShown = vitalWindow("pulse", elapsedMs, paused ? null : metrics.pulse, paused);
   const hrvShown = vitalWindow("hrv", elapsedMs, paused ? null : metrics.hrv, paused);
   const breathStale = breathShown.show && metricStale(seenAt.breathingRate, nowMs);
@@ -1331,7 +1414,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const hrvStale = hrvShown.show && metricStale(seenAt.hrv, nowMs);
   useEffect(() => {
     if (screen !== "live") return;
-    if (breathStale || pulseStale || hrvStale) cueStatus(fileOn && !replayOn ? "fileSignal" : "signalPaused");
+    if (breathStale || pulseStale || hrvStale)
+      cueStatus(modeCopyKey("signalPaused", fileOn && !replayOn));
   }, [breathStale, cueStatus, fileOn, hrvStale, pulseStale, replayOn, screen]);
   const vitalTone = (shown: boolean, stale: boolean): "steady" | "wait" | "stale" => {
     if (!shown || paused) return "wait";
@@ -1342,7 +1426,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     if (gate.remainingSec > 0) return translate(locale, "warmingUp");
     return translate(locale, "settling");
   };
-  const warmDetail = (gate: { show: boolean; remainingSec: number }, stale: boolean, extra = "", fromFile = false) => {
+  const warmDetail = (
+    gate: { show: boolean; remainingSec: number },
+    stale: boolean,
+    extra = "",
+    fromFile = false,
+  ) => {
     if (stale) return translate(locale, "stale");
     if (extra) return extra;
     if (replayOn && gate.show) return translate(locale, "scriptedValue");
@@ -1372,7 +1461,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     : "";
 
   return (
-    <div className={amharic ? "min-h-dvh text-foam font-ethiopic" : "min-h-dvh text-foam font-sans"}>
+    <div
+      className={amharic ? "min-h-dvh text-foam font-ethiopic" : "min-h-dvh text-foam font-sans"}
+    >
       {replayOn || fileOn ? (
         <p className={fileOn && !replayOn ? "sample-pin file-pin" : "sample-pin"} role="status">
           {translate(locale, fileOn && !replayOn ? "filePin" : "samplePin")}
@@ -1408,7 +1499,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             {screen === "live" ? (
               <p
                 className={
-                  replayOn ? "replay-badge" : fileOn ? "replay-badge mode-file" : "replay-badge mode-live"
+                  replayOn
+                    ? "replay-badge"
+                    : fileOn
+                      ? "replay-badge mode-file"
+                      : "replay-badge mode-live"
                 }
               >
                 {translate(locale, replayOn ? "sampleReplay" : fileOn ? "fileBadge" : "liveCamera")}
@@ -1456,8 +1551,13 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               />
               <div className="grid gap-5">
                 <h1 className={`${display} hero-title`}>{translate(locale, "homeTitle")}</h1>
-                <p className="max-w-xl text-lg leading-relaxed text-mist">{translate(locale, "lede")}</p>
-                <section aria-labelledby="adult-notice" className="grid max-w-xl gap-2 text-sm leading-relaxed">
+                <p className="max-w-xl text-lg leading-relaxed text-mist">
+                  {translate(locale, "lede")}
+                </p>
+                <section
+                  aria-labelledby="adult-notice"
+                  className="grid max-w-xl gap-2 text-sm leading-relaxed"
+                >
                   <h2 id="adult-notice" className="text-base text-sand">
                     {translate(locale, "adultNotice")}
                   </h2>
@@ -1481,40 +1581,67 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   />
                   <span>{translate(locale, "optIn")}</span>
                 </label>
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap" aria-busy={starting}>
-                  <button type="button" className={primary} disabled={starting} onClick={startReplay}>
+                <div
+                  className="flex flex-col gap-3 sm:flex-row sm:flex-wrap"
+                  aria-busy={starting || undefined}
+                >
+                  <button
+                    type="button"
+                    className={primary}
+                    disabled={starting}
+                    aria-describedby={starting ? "start-wait" : undefined}
+                    onClick={startReplay}
+                  >
                     {translate(locale, "sampleReplay")}
                   </button>
-                  <button type="button" className={quiet} disabled={starting} onClick={startGentle}>
+                  <button
+                    type="button"
+                    className={quiet}
+                    disabled={starting}
+                    aria-describedby={starting ? "start-wait" : undefined}
+                    onClick={startGentle}
+                  >
                     {translate(locale, "timerAction")}
                   </button>
                   <button
                     type="button"
                     className={quiet}
                     disabled={starting || Boolean(liveNote)}
-                    aria-describedby={liveNote ? "live-block" : undefined}
-                    aria-busy={starting}
+                    aria-describedby={describedBy(
+                      starting && "start-wait",
+                      liveNote && "live-block",
+                    )}
+                    aria-busy={pending === "live" || undefined}
                     onClick={() => {
                       void beginLive();
                     }}
                   >
-                    {starting ? translate(locale, "working") : translate(locale, "liveAction")}
+                    {pending === "live"
+                      ? translate(locale, "working")
+                      : translate(locale, "liveAction")}
                   </button>
                   {desktop ? (
                     <button
                       type="button"
                       className={quiet}
                       disabled={starting || Boolean(fileNote)}
-                      aria-describedby="file-block"
-                      aria-busy={starting}
+                      aria-describedby={describedBy(starting && "start-wait", "file-block")}
+                      aria-busy={pending === "file" || undefined}
                       onClick={() => {
                         void beginFile();
                       }}
                     >
-                      {starting ? translate(locale, "working") : translate(locale, "fileAction")}
+                      {pending === "file"
+                        ? translate(locale, "working")
+                        : translate(locale, "fileAction")}
                     </button>
                   ) : null}
                 </div>
+                {starting ? (
+                  <p id="start-wait" className="home-status">
+                    {translate(locale, "startWait")}
+                  </p>
+                ) : null}
                 {liveNote ? (
                   <p id="live-block" className="text-sm leading-relaxed text-mist">
                     {translate(locale, liveNote)}
@@ -1525,30 +1652,52 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     {banner}
                   </p>
                 ) : null}
-                <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "sampleReplayNote")}</p>
+                <p className="max-w-xl text-sm leading-relaxed text-mist">
+                  {translate(locale, "sampleReplayNote")}
+                </p>
                 {desktop ? (
                   <div className="flex flex-wrap items-center gap-3">
-                    <button type="button" className={quiet} onClick={chooseFile}>
+                    <button
+                      type="button"
+                      className={quiet}
+                      disabled={starting}
+                      aria-describedby={starting ? "start-wait" : undefined}
+                      onClick={chooseFile}
+                    >
                       {translate(locale, "fileBrowse")}
                     </button>
                     <p id="file-block" className="file-name text-sm leading-relaxed text-mist">
-                      {fileNote ? translate(locale, fileNote) : filePath.trim().split(/[/\\]/).pop()}
+                      {fileNote
+                        ? translate(locale, fileNote)
+                        : filePath.trim().split(/[/\\]/).pop()}
                     </p>
                   </div>
                 ) : null}
                 {desktop ? (
-                  <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileNote")}</p>
+                  <p className="max-w-xl text-sm leading-relaxed text-mist">
+                    {translate(locale, "fileNote")}
+                  </p>
                 ) : null}
                 {desktop ? (
-                  <p className="max-w-xl text-sm leading-relaxed text-mist">{translate(locale, "fileSession")}</p>
+                  <p className="max-w-xl text-sm leading-relaxed text-mist">
+                    {translate(locale, "fileSession")}
+                  </p>
                 ) : null}
                 <div className="flex flex-wrap gap-3">
-                  <button type="button" className="text-button" onClick={startMarking}>
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={starting}
+                    aria-describedby={starting ? "start-wait" : undefined}
+                    onClick={startMarking}
+                  >
                     {translate(locale, "matchBreath")}
                   </button>
                   <button
                     type="button"
                     className="text-button"
+                    disabled={starting}
+                    aria-describedby={starting ? "start-wait" : undefined}
                     onClick={() => {
                       setCoach(translate(locale, "sampleCue"));
                       speakLine(translate(locale, "sampleCue"), locale);
@@ -1557,7 +1706,10 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     {translate(locale, "sampleButton")}
                   </button>
                 </div>
-                <section aria-labelledby="disclosures" className="grid gap-2 text-sm leading-relaxed text-foam">
+                <section
+                  aria-labelledby="disclosures"
+                  className="grid gap-2 text-sm leading-relaxed text-foam"
+                >
                   <h2 id="disclosures" className="text-base text-sand">
                     {translate(locale, "disclosures")}
                   </h2>
@@ -1584,23 +1736,45 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     <li>{translate(locale, "cAi")}</li>
                   </ul>
                 </section>
-                <p className="text-sm leading-relaxed text-mist">{translate(locale, "captionsNote")}</p>
+                <p className="text-sm leading-relaxed text-mist">
+                  {translate(locale, "captionsNote")}
+                </p>
                 {desktop ? (
                   <section className="sdk-panel" aria-labelledby="sdk-heading">
                     <h2 id="sdk-heading" className="text-base text-sand">
                       {translate(locale, "sdkRead")}
                     </h2>
-                    <p className="text-sm leading-relaxed text-mist">{translate(locale, "sdkHonest")}</p>
+                    <p className="text-sm leading-relaxed text-mist">
+                      {translate(locale, "sdkHonest")}
+                    </p>
                     <div className="flex flex-wrap gap-3">
-                      <button type="button" className={quiet} disabled={sdkBusy} onClick={() => void readSdk()}>
+                      <button
+                        type="button"
+                        className={quiet}
+                        disabled={sdkBusy}
+                        aria-busy={sdkBusy || undefined}
+                        aria-describedby={sdkBusy ? "sdk-status" : undefined}
+                        onClick={() => void readSdk()}
+                      >
                         {translate(locale, "sdkRead")}
                       </button>
-                      <button type="button" className={quiet} disabled={sdkBusy} onClick={() => void probeReady()}>
+                      <button
+                        type="button"
+                        className={quiet}
+                        disabled={sdkBusy}
+                        aria-busy={sdkBusy || undefined}
+                        aria-describedby={sdkBusy ? "sdk-status" : undefined}
+                        onClick={() => void probeReady()}
+                      >
                         {translate(locale, "sdkCheck")}
                       </button>
                     </div>
                     {sdkBusy || !sdkInfo ? (
-                      <p className="text-sm leading-relaxed text-mist" role="status">
+                      <p
+                        id="sdk-status"
+                        className="text-sm leading-relaxed text-mist"
+                        role="status"
+                      >
                         {sdkBusy ? translate(locale, "sdkBusy") : translate(locale, "sdkIdle")}
                       </p>
                     ) : null}
@@ -1623,20 +1797,28 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                         <dd>
                           {sdkInfo.cameraMessage
                             ? translate(locale, "sdkCamerasUnavailable")
-                            : String(sdkInfo.cameras?.length ?? 0)}
+                            : (sdkInfo.cameras?.length ?? 0) === 0
+                              ? translate(locale, "sdkCamerasNone")
+                              : String(sdkInfo.cameras?.length ?? 0)}
                         </dd>
                         <dt>{translate(locale, "sdkCodes")}</dt>
-                        <dd>{(sdkInfo.requested ?? []).join(", ") || translate(locale, "sdkNo")}</dd>
+                        <dd>
+                          {(sdkInfo.requested ?? []).join(", ") || translate(locale, "sdkNo")}
+                        </dd>
                         <dt>{translate(locale, "sdkDropped")}</dt>
                         <dd>{String(sdkInfo.dropped ?? "")}</dd>
                         <dt>{translate(locale, "sdkFilePace")}</dt>
                         <dd>{String(sdkInfo.fileInterframeMs ?? "")}</dd>
                         <dt>{translate(locale, "sdkFileCap")}</dt>
-                        <dd>{sdkInfo.fileMaxMs ? String(Math.round(sdkInfo.fileMaxMs / 1000)) : ""}</dd>
+                        <dd>
+                          {sdkInfo.fileMaxMs ? String(Math.round(sdkInfo.fileMaxMs / 1000)) : ""}
+                        </dd>
                       </dl>
                     ) : null}
                     {sdkInfo?.ok ? (
-                      <p className="text-sm leading-relaxed text-mist">{translate(locale, "sdkTelemetry")}</p>
+                      <p className="text-sm leading-relaxed text-mist">
+                        {translate(locale, "sdkTelemetry")}
+                      </p>
                     ) : null}
                     {readiness ? (
                       <p className="text-sm leading-relaxed text-foam">
@@ -1658,7 +1840,13 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               <h1 className={`${display} text-3xl leading-snug`}>
                 {translate(
                   locale,
-                  replayOn ? "sampleReplay" : fileOn ? "fileBadge" : screen === "live" ? "liveTitle" : "timerTitle",
+                  replayOn
+                    ? "sampleReplay"
+                    : fileOn
+                      ? "fileBadge"
+                      : screen === "live"
+                        ? "liveTitle"
+                        : "timerTitle",
                 )}
               </h1>
               <TidePool
@@ -1690,7 +1878,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                           ? translate(locale, "fileCamera")
                           : cameraValue
                     }
-                    tone={replayOn || (!fileOn && (readiness === "Ready" || readiness === "Limited")) ? "steady" : "wait"}
+                    tone={
+                      replayOn || (!fileOn && (readiness === "Ready" || readiness === "Limited"))
+                        ? "steady"
+                        : "wait"
+                    }
                   />
                   <StatusPill
                     label={translate(locale, "breathWindow")}
@@ -1698,7 +1890,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     detail={warmDetail(
                       breathShown,
                       breathStale,
-                      tideLocked && breathShown.show && !paused ? translate(locale, "breathLocked") : "",
+                      tideLocked && breathShown.show && !paused
+                        ? translate(locale, "breathLocked")
+                        : "",
                       fileOn && numberOn(breathShown, metrics.breathingRate),
                     )}
                     tone={vitalTone(breathShown.show, breathStale)}
@@ -1706,20 +1900,37 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   <StatusPill
                     label={translate(locale, "pulseWindow")}
                     value={vitalText(pulseShown, metrics.pulse)}
-                    detail={warmDetail(pulseShown, pulseStale, "", fileOn && numberOn(pulseShown, metrics.pulse))}
+                    detail={warmDetail(
+                      pulseShown,
+                      pulseStale,
+                      "",
+                      fileOn && numberOn(pulseShown, metrics.pulse),
+                    )}
                     tone={vitalTone(pulseShown.show, pulseStale)}
                   />
                   <StatusPill
                     label={translate(locale, "hrvWindow")}
                     value={vitalText(hrvShown, metrics.hrv)}
-                    detail={warmDetail(hrvShown, hrvStale, "", fileOn && numberOn(hrvShown, metrics.hrv))}
+                    detail={warmDetail(
+                      hrvShown,
+                      hrvStale,
+                      "",
+                      fileOn && numberOn(hrvShown, metrics.hrv),
+                    )}
                     tone={vitalTone(hrvShown.show, hrvStale)}
                   />
                 </div>
               ) : null}
               {screen === "live" && paused ? (
                 <p className="replay-badge" role="status">
-                  {translate(locale, hold === "move" ? "holdStill" : hold === "talk" ? "talking" : poseKey || "centerFace")}
+                  {translate(
+                    locale,
+                    hold === "move"
+                      ? "holdStill"
+                      : hold === "talk"
+                        ? "talking"
+                        : poseKey || "centerFace",
+                  )}
                 </p>
               ) : null}
               {readinessNote && screen === "live" && !replayOn ? (
@@ -1737,8 +1948,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                         summary.breathingRate != null
                           ? `${translate(locale, "breathing")} ${Math.round(summary.breathingRate)}`
                           : "",
-                        summary.pulse != null ? `${translate(locale, "pulse")} ${Math.round(summary.pulse)}` : "",
-                        summary.hrv != null ? `${translate(locale, "rhythmVar")} ${Math.round(summary.hrv)}` : "",
+                        summary.pulse != null
+                          ? `${translate(locale, "pulse")} ${Math.round(summary.pulse)}`
+                          : "",
+                        summary.hrv != null
+                          ? `${translate(locale, "rhythmVar")} ${Math.round(summary.hrv)}`
+                          : "",
                       ]
                         .filter(Boolean)
                         .join(", ")}{" "}
@@ -1749,10 +1964,16 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 <>
                   <p className="text-sm leading-relaxed text-mist tabular-nums">
                     {translate(locale, "signalRate")}:{" "}
-                    {signalHz == null ? translate(locale, "signalRateIdle") : `${signalHz.toFixed(1)} / s`}
-                    {signalLow ? ` ${translate(locale, "metricSlow")}` : ""}
+                    {signalHz == null
+                      ? translate(locale, "signalRateIdle")
+                      : `${signalHz.toFixed(1)} / s`}
+                    {signalLow
+                      ? ` ${translate(locale, modeCopyKey("metricSlow", fileOn && !replayOn))}`
+                      : ""}
                   </p>
-                  <p className="max-w-md text-sm leading-relaxed text-mist">{translate(locale, "signalRateNote")}</p>
+                  <p className="max-w-md text-sm leading-relaxed text-mist">
+                    {translate(locale, "signalRateNote")}
+                  </p>
                 </>
               ) : null}
               {screen === "live" && !replayOn && sdkInfo?.ok && sdkInfo.version ? (
@@ -1778,7 +1999,12 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               <div className="flex flex-wrap justify-center gap-3">
                 {run === "idle" && screen === "timer" ? (
                   <>
-                    <button ref={controlRef} type="button" className={primary} onClick={startGentle}>
+                    <button
+                      ref={controlRef}
+                      type="button"
+                      className={primary}
+                      onClick={startGentle}
+                    >
                       {translate(locale, "gentleAction")}
                     </button>
                     <button type="button" className={quiet} onClick={startMarking}>
@@ -1802,7 +2028,14 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   </button>
                 ) : null}
                 {run === "idle" && screen === "live" ? (
-                  <button ref={controlRef} type="button" className={primary} onClick={startGentle}>
+                  <button
+                    ref={controlRef}
+                    type="button"
+                    className={primary}
+                    disabled={starting}
+                    aria-describedby={starting ? "session-wait" : undefined}
+                    onClick={startGentle}
+                  >
                     {translate(locale, "timerAction")}
                   </button>
                 ) : null}
@@ -1813,13 +2046,22 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   <button
                     type="button"
                     className={primary}
+                    disabled={starting}
+                    aria-busy={starting || undefined}
+                    aria-describedby={starting ? "session-wait" : undefined}
                     onClick={() => {
                       setEnded(false);
                       if (fileOnRef.current) void beginFile();
                       else void beginLive();
                     }}
                   >
-                    {fileOn ? translate(locale, "fileAgain") : translate(locale, "tryCamera")}
+                    {pending === "file"
+                      ? translate(locale, "working")
+                      : pending === "live"
+                        ? translate(locale, "working")
+                        : fileOn
+                          ? translate(locale, "fileAgain")
+                          : translate(locale, "tryCamera")}
                   </button>
                 ) : null}
                 <button
@@ -1828,13 +2070,26 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                   aria-pressed={sound}
                   onClick={() => setSound((value) => !value)}
                 >
-                  {translate(locale, "audioPacer")}
+                  {translate(locale, "audioPacer")} (
+                  {translate(locale, sound ? "pacerOn" : "pacerOff")})
                 </button>
               </div>
+              {starting ? (
+                <p id="session-wait" className="home-status">
+                  {translate(locale, "startWait")}
+                </p>
+              ) : null}
               <p className="text-sm leading-relaxed text-mist">{translate(locale, "noHistory")}</p>
             </div>
           )}
-          <p aria-hidden="true" className={coach ? `mx-auto mt-8 max-w-xl text-center text-2xl leading-snug ${display}` : "hidden"}>
+          <p
+            aria-hidden="true"
+            className={
+              coach
+                ? `mx-auto mt-8 max-w-xl text-center text-2xl leading-snug ${display}`
+                : "hidden"
+            }
+          >
             {coach}
           </p>
         </main>
@@ -1856,201 +2111,218 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             if (event.target === event.currentTarget) setSettingsOpen(false);
           }}
         >
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="settings-title" className={`${display} text-2xl leading-snug`}>
-                {translate(locale, "settings")}
-              </h2>
-              <button ref={closeButtonRef} type="button" className={quiet} onClick={() => setSettingsOpen(false)}>
-                {translate(locale, "close")}
-              </button>
-            </div>
-            <section className="settings-section" aria-labelledby="key-heading">
-              <h3 id="key-heading">{translate(locale, "apiKey")}</h3>
-              <label className="field">
-                <span className="sr-only">{translate(locale, "apiKey")}</span>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={apiKey}
-                  placeholder={translate(locale, "keyPlaceholder")}
-                  onChange={(event) => setApiKey(event.target.value.slice(0, 256))}
-                />
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={rememberKey}
-                  onChange={(event) => {
-                    const checked = event.target.checked;
-                    setRememberKey(checked);
-                    if (!window.nefastide) return;
-                    if (!checked) {
-                      void window.nefastide.clearKey().then(() => setHasSavedKey(false));
-                      return;
-                    }
-                    if (!apiKey.trim()) return;
-                    void window.nefastide.saveKey({ apiKey, remember: true }).then((result) => {
-                      setHasSavedKey(Boolean(result?.ok));
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="settings-title" className={`${display} text-2xl leading-snug`}>
+              {translate(locale, "settings")}
+            </h2>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              className={quiet}
+              onClick={() => setSettingsOpen(false)}
+            >
+              {translate(locale, "close")}
+            </button>
+          </div>
+          <section className="settings-section" aria-labelledby="key-heading">
+            <h3 id="key-heading">{translate(locale, "apiKey")}</h3>
+            <label className="field">
+              <span className="sr-only">{translate(locale, "apiKey")}</span>
+              <input
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={apiKey}
+                placeholder={translate(locale, "keyPlaceholder")}
+                onChange={(event) => setApiKey(event.target.value.slice(0, 256))}
+              />
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={rememberKey}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setRememberKey(checked);
+                  if (!window.nefastide) return;
+                  if (!checked) {
+                    void window.nefastide.clearKey().then(() => setHasSavedKey(false));
+                    return;
+                  }
+                  if (!apiKey.trim()) return;
+                  void window.nefastide.saveKey({ apiKey, remember: true }).then((result) => {
+                    setHasSavedKey(Boolean(result?.ok));
+                  });
+                }}
+              />
+              <span>{translate(locale, "rememberKey")}</span>
+            </label>
+            {hasSavedKey ? (
+              <p className="text-sm leading-relaxed text-mist">{translate(locale, "savedKey")}</p>
+            ) : null}
+            <p className="text-sm leading-relaxed text-mist">{translate(locale, "keyStays")}</p>
+          </section>
+          <section className="settings-section" aria-labelledby="file-heading">
+            <h3 id="file-heading">{translate(locale, "filePath")}</h3>
+            {desktop ? (
+              <>
+                <label className="field">
+                  <span className="sr-only">{translate(locale, "filePath")}</span>
+                  <input
+                    type="text"
+                    spellCheck={false}
+                    autoComplete="off"
+                    aria-labelledby="file-heading"
+                    aria-describedby="file-note"
+                    aria-invalid={fileNamed && !fileOk ? true : undefined}
+                    value={filePath}
+                    onChange={(event) => setFilePath(event.target.value.slice(0, 1024))}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className={quiet}
+                  onClick={() => {
+                    void window.nefastide?.pickVideoFile?.().then((result) => {
+                      if (result?.ok && result.path) setFilePath(result.path);
                     });
                   }}
-                />
-                <span>{translate(locale, "rememberKey")}</span>
-              </label>
-              {hasSavedKey ? <p className="text-sm leading-relaxed text-mist">{translate(locale, "savedKey")}</p> : null}
-              <p className="text-sm leading-relaxed text-mist">{translate(locale, "keyStays")}</p>
-            </section>
-            <section className="settings-section" aria-labelledby="file-heading">
-              <h3 id="file-heading">{translate(locale, "filePath")}</h3>
-              {desktop ? (
-                <>
-                  <label className="field">
-                    <span className="sr-only">{translate(locale, "filePath")}</span>
-                    <input
-                      type="text"
-                      spellCheck={false}
-                      autoComplete="off"
-                      aria-labelledby="file-heading"
-                      aria-describedby="file-note"
-                      aria-invalid={fileNamed && !fileOk ? true : undefined}
-                      value={filePath}
-                      onChange={(event) => setFilePath(event.target.value.slice(0, 1024))}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className={quiet}
-                    onClick={() => {
-                      void window.nefastide?.pickVideoFile?.().then((result) => {
-                        if (result?.ok && result.path) setFilePath(result.path);
-                      });
-                    }}
-                  >
-                    {translate(locale, "fileBrowse")}
-                  </button>
-                  <p id="file-note" className="text-sm leading-relaxed text-mist">
-                    {translate(locale, "fileNote")}
-                  </p>
-                  <p className="text-sm leading-relaxed text-mist">{translate(locale, "fileSession")}</p>
-                </>
-              ) : (
-                <p className="text-sm leading-relaxed text-mist">{translate(locale, "desktopOnly")}</p>
-              )}
-            </section>
-            <section className="settings-section" aria-labelledby="camera-heading">
-              <h3 id="camera-heading">{translate(locale, "camera")}</h3>
-              {desktop && consent ? (
-                <label className="field">
-                  <span className="sr-only">{translate(locale, "camera")}</span>
-                  <select value={cameraId} onChange={(event) => setCameraId(event.target.value)}>
-                    <option value="">{translate(locale, "defaultCamera")}</option>
-                    {cameras.map((camera) => (
-                      <option key={camera.id} value={camera.id}>
-                        {camera.name || camera.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <p className="text-sm leading-relaxed text-mist">
-                  {desktop ? translate(locale, "cameraLocked") : translate(locale, "desktopOnly")}
+                >
+                  {translate(locale, "fileBrowse")}
+                </button>
+                <p id="file-note" className="text-sm leading-relaxed text-mist">
+                  {translate(locale, "fileNote")}
                 </p>
-              )}
-              {desktop && consent && cameras.length === 0 ? (
-                <p className="text-sm leading-relaxed text-mist">{translate(locale, "noCameras")}</p>
-              ) : null}
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={showPreview}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    setShowPreview(enabled);
-                    setPreviewReady(false);
-                    void window.nefastide?.setPreview(enabled);
-                  }}
-                />
-                <span>{translate(locale, "showPreview")}</span>
-              </label>
-            </section>
-            <section className="settings-section" aria-labelledby="voice-heading">
-              <h3 id="voice-heading">{translate(locale, "speech")}</h3>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={speech}
-                  onChange={(event) => setSpeech(event.target.checked)}
-                />
-                <span>{translate(locale, "speech")}</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={speakTide}
-                  onChange={(event) => setSpeakTide(event.target.checked)}
-                />
-                <span>{translate(locale, "speakTide")}</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={sound}
-                  onChange={(event) => setSound(event.target.checked)}
-                />
-                <span>{translate(locale, "sound")}</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={phaseChime}
-                  onChange={(event) => setPhaseChime(event.target.checked)}
-                />
-                <span>{translate(locale, "phaseChime")}</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={statusCues}
-                  onChange={(event) => setStatusCues(event.target.checked)}
-                />
-                <span>{translate(locale, "statusCues")}</span>
-              </label>
-              <p className="text-sm leading-relaxed text-mist">{translate(locale, "captionsNote")}</p>
-            </section>
-            <section className="settings-section" aria-labelledby="rate-heading">
-              <h3 id="rate-heading">{translate(locale, "signalRate")}</h3>
-              <p className="text-sm leading-relaxed text-mist">{translate(locale, "signalRateNote")}</p>
-              <p className="text-sm leading-relaxed text-foam tabular-nums">
-                {replayOn || signalHz == null
-                  ? translate(locale, "signalRateIdle")
-                  : `${signalHz.toFixed(1)} / s`}
+                <p className="text-sm leading-relaxed text-mist">
+                  {translate(locale, "fileSession")}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm leading-relaxed text-mist">
+                {translate(locale, "desktopOnly")}
               </p>
-              {signalLow && !replayOn ? (
-                <p className="text-sm leading-relaxed text-mist">{translate(locale, "metricSlow")}</p>
-              ) : null}
-            </section>
-            <section className="settings-section" aria-labelledby="session-heading">
-              <h3 id="session-heading">{translate(locale, "liveTitle")}</h3>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-5 accent-sand"
-                  checked={breathingOnly}
-                  onChange={(event) => setBreathingOnly(event.target.checked)}
-                />
-                <span>{translate(locale, "breathingOnlySetting")}</span>
+            )}
+          </section>
+          <section className="settings-section" aria-labelledby="camera-heading">
+            <h3 id="camera-heading">{translate(locale, "camera")}</h3>
+            {desktop && consent ? (
+              <label className="field">
+                <span className="sr-only">{translate(locale, "camera")}</span>
+                <select value={cameraId} onChange={(event) => setCameraId(event.target.value)}>
+                  <option value="">{translate(locale, "defaultCamera")}</option>
+                  {cameras.map((camera) => (
+                    <option key={camera.id} value={camera.id}>
+                      {camera.name || camera.id}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <button type="button" className={quiet} onClick={deletePrefs}>
-                {confirmDelete ? translate(locale, "confirmDelete") : translate(locale, "deletePrefs")}
-              </button>
-            </section>
+            ) : (
+              <p className="text-sm leading-relaxed text-mist">
+                {desktop ? translate(locale, "cameraLocked") : translate(locale, "desktopOnly")}
+              </p>
+            )}
+            {desktop && consent && cameras.length === 0 ? (
+              <p className="text-sm leading-relaxed text-mist">{translate(locale, "noCameras")}</p>
+            ) : null}
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={showPreview}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setShowPreview(enabled);
+                  setPreviewReady(false);
+                  void window.nefastide?.setPreview(enabled);
+                }}
+              />
+              <span>{translate(locale, "showPreview")}</span>
+            </label>
+          </section>
+          <section className="settings-section" aria-labelledby="voice-heading">
+            <h3 id="voice-heading">{translate(locale, "speech")}</h3>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={speech}
+                onChange={(event) => setSpeech(event.target.checked)}
+              />
+              <span>{translate(locale, "speech")}</span>
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={speakTide}
+                onChange={(event) => setSpeakTide(event.target.checked)}
+              />
+              <span>{translate(locale, "speakTide")}</span>
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={sound}
+                onChange={(event) => setSound(event.target.checked)}
+              />
+              <span>{translate(locale, "sound")}</span>
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={phaseChime}
+                onChange={(event) => setPhaseChime(event.target.checked)}
+              />
+              <span>{translate(locale, "phaseChime")}</span>
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={statusCues}
+                onChange={(event) => setStatusCues(event.target.checked)}
+              />
+              <span>{translate(locale, "statusCues")}</span>
+            </label>
+            <p className="text-sm leading-relaxed text-mist">{translate(locale, "captionsNote")}</p>
+          </section>
+          <section className="settings-section" aria-labelledby="rate-heading">
+            <h3 id="rate-heading">{translate(locale, "signalRate")}</h3>
+            <p className="text-sm leading-relaxed text-mist">
+              {translate(locale, "signalRateNote")}
+            </p>
+            <p className="text-sm leading-relaxed text-foam tabular-nums">
+              {replayOn || signalHz == null
+                ? translate(locale, "signalRateIdle")
+                : `${signalHz.toFixed(1)} / s`}
+            </p>
+            {signalLow && !replayOn ? (
+              <p className="text-sm leading-relaxed text-mist">
+                {translate(locale, modeCopyKey("metricSlow", fileOn && !replayOn))}
+              </p>
+            ) : null}
+          </section>
+          <section className="settings-section" aria-labelledby="session-heading">
+            <h3 id="session-heading">{translate(locale, "liveTitle")}</h3>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                className="mt-1 size-5 accent-sand"
+                checked={breathingOnly}
+                onChange={(event) => setBreathingOnly(event.target.checked)}
+              />
+              <span>{translate(locale, "breathingOnlySetting")}</span>
+            </label>
+            <button type="button" className={quiet} onClick={deletePrefs}>
+              {confirmDelete
+                ? translate(locale, "confirmDelete")
+                : translate(locale, "deletePrefs")}
+            </button>
+          </section>
         </dialog>
       ) : null}
     </div>

@@ -63,7 +63,7 @@ export function splitLegacyPrefs(stored) {
 /**
  * Why a home action stays disabled. Empty string means the button can run.
  * @param {{ kind?: string, desktop?: boolean, adultOk?: boolean, consent?: boolean, fileNamed?: boolean, extensionOk?: boolean }} input
- * @returns {"" | "adultRequired" | "agreeFirst" | "adultFile" | "fileEmpty" | "fileType"}
+ * @returns {"" | "adultRequired" | "agreeFirst" | "hostedLive" | "adultFile" | "fileEmpty" | "fileType"}
  */
 export function homeBlockNote(input) {
   const kind = input?.kind === "file" ? "file" : "live";
@@ -73,7 +73,24 @@ export function homeBlockNote(input) {
     if (!input?.extensionOk) return "fileType";
     return "";
   }
-  if (input?.desktop && !input?.adultOk) return "adultRequired";
-  if (input?.desktop && !input?.consent) return "agreeFirst";
+  if (!input?.desktop) return "hostedLive";
+  if (!input?.adultOk) return "adultRequired";
+  if (!input?.consent) return "agreeFirst";
   return "";
+}
+
+/**
+ * A video file must not be spoken as if the camera opened.
+ * Scripted replay keeps the camera-pause line, because that clock is not a file.
+ * @param {string} key
+ * @param {boolean} fileOn
+ */
+export function modeCopyKey(key, fileOn) {
+  if (!fileOn || typeof key !== "string") return typeof key === "string" ? key : "";
+  if (key === "signalPaused") return "fileSignal";
+  if (key === "metricSlow") return "fileMetricSlow";
+  if (key === "sessionError") return "fileSessionError";
+  if (key === "sessionEnded") return "fileSessionEnded";
+  if (key === "stopped") return "fileStopped";
+  return key;
 }

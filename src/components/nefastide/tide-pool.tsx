@@ -74,6 +74,9 @@ export const TidePool = forwardRef<
       const goal = target.current.swell;
       const before = shown.current;
       const driftOn = target.current.driftEnabled;
+      if (reducedNow.current && bar.current) {
+        bar.current.style.width = `${Math.round(before * 100)}%`;
+      }
       if (!driftOn && settle.current == null && Math.abs(before - goal) < 0.0005) return;
       if (driftOn) {
         const blend = 1 - Math.exp(-dt / 0.18);
@@ -86,11 +89,16 @@ export const TidePool = forwardRef<
       const shift = driftOn ? drift.current : 0;
       if (reducedNow.current && bar.current) {
         bar.current.style.width = `${Math.round(amount * 100)}%`;
-        bar.current.style.opacity = String(0.45 + amount * 0.5);
       }
       if (!reducedNow.current && (driftOn || Math.abs(before - goal) >= 0.0005)) {
-        back.current?.setAttribute("d", wavePath(Math.max(0.05, amount - 0.16), shift * 0.7 + 0.4, 7, 1.1));
-        offset.current?.setAttribute("d", wavePath(Math.max(0.08, amount - 0.08), shift * 0.85 + 2.4, 8, 1.25));
+        back.current?.setAttribute(
+          "d",
+          wavePath(Math.max(0.05, amount - 0.16), shift * 0.7 + 0.4, 7, 1.1),
+        );
+        offset.current?.setAttribute(
+          "d",
+          wavePath(Math.max(0.08, amount - 0.08), shift * 0.85 + 2.4, 8, 1.25),
+        );
         mid.current?.setAttribute("d", wavePath(Math.max(0.1, amount - 0.02), shift + 1.15, 9, 1));
         front.current?.setAttribute("d", wavePath(amount, shift * 1.05, 6, 1.35));
       }
@@ -105,10 +113,17 @@ export const TidePool = forwardRef<
 
   return (
     <div className={resting ? "tide-stage tide-rest" : "tide-stage"}>
-      <div className={reduced ? "tide-fallback" : "tide-fallback tide-fallback-off"} aria-hidden="true">
+      <div
+        className={reduced ? "tide-fallback" : "tide-fallback tide-fallback-off"}
+        aria-hidden="true"
+      >
         <div ref={bar} className="tide-fallback-fill" />
       </div>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className={reduced ? "tide-svg tide-svg-off" : "tide-svg"} aria-hidden="true">
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        className={reduced ? "tide-svg tide-svg-off" : "tide-svg"}
+        aria-hidden="true"
+      >
         <defs>
           <clipPath id={clipId}>
             <circle cx="120" cy="120" r="100" />
@@ -136,7 +151,9 @@ export const TidePool = forwardRef<
           <path ref={front} fill={`url(#${clipId}-water)`} d={wavePath(0.42, 0.2, 6, 1.35)} />
         </g>
       </svg>
-      <p className={compact ? "phase-readout phase-readout-compact" : "phase-readout"}>{phaseLabel}</p>
+      <p className={compact ? "phase-readout phase-readout-compact" : "phase-readout"}>
+        {phaseLabel}
+      </p>
       <p className="phase-caption">{caption}</p>
     </div>
   );

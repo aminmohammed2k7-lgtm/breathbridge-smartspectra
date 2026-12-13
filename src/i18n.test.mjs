@@ -52,7 +52,11 @@ test("copy stays inside adult wellness wording", () => {
         assert.equal(BANNED.test(line.replace(BOUNDARY, "")), false, `${locale}.wellbeingBanner`);
         continue;
       }
-      assert.equal(BANNED.test(line), false, `${locale}.${key} is outside wellness wording: ${line}`);
+      assert.equal(
+        BANNED.test(line),
+        false,
+        `${locale}.${key} is outside wellness wording: ${line}`,
+      );
     }
     assert.match(COPY[locale].disclaimer, /NefasTide/);
     assert.match(COPY[locale].disclaimer, /18/);
@@ -83,6 +87,14 @@ test("copy stays inside adult wellness wording", () => {
   assert.equal(COPY.en.fileCamera, "Off. File input.");
   assert.equal(COPY.en.homeCaption, "No camera on this screen.");
   assert.equal(COPY.en.working, "Starting");
+  assert.match(COPY.en.hostedLive, /camera off/i);
+  assert.match(COPY.en.startWait, /other actions wait/i);
+  assert.match(COPY.en.fileMetricSlow, /camera stays off/i);
+  assert.match(COPY.en.fileSessionError, /camera stayed off/i);
+  assert.match(COPY.en.fileStopped, /camera stayed off/i);
+  assert.equal(COPY.en.pacerOn, "On");
+  assert.equal(COPY.en.pacerOff, "Off");
+  assert.match(COPY.en.sdkCamerasNone, /reported none/i);
   assert.equal(COPY.en.fileValue, "SDK file, not the camera");
   assert.match(COPY.en.fileSignal, /camera stays off/i);
   assert.equal(COPY.en.signalRateIdle, "No metric packets yet");
@@ -97,7 +109,16 @@ test("copy stays inside adult wellness wording", () => {
   assert.match(COPY.en.cNetwork, /TLS/);
   assert.doesNotMatch(COPY.en.cNetwork, /anonymous telemetry is off/i);
   assert.match(COPY.en.cAi, /none/i);
-  for (const key of ["cFrames", "cNetwork", "cStorage", "cDeletion", "cSdkTelemetry", "cAi", "warmingUp", "signalPaused"]) {
+  for (const key of [
+    "cFrames",
+    "cNetwork",
+    "cStorage",
+    "cDeletion",
+    "cSdkTelemetry",
+    "cAi",
+    "warmingUp",
+    "signalPaused",
+  ]) {
     assert.ok(COPY.en[key].length > 5, key);
     assert.ok(COPY.am[key].length > 2, key);
     assert.ok(COPY.om[key].length > 2, key);
