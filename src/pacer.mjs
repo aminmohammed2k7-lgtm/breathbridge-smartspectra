@@ -170,25 +170,43 @@ export function nextGuidedPeriodMs(currentMs, opts = {}) {
   return Math.min(maxMs, Math.max(minMs, next));
 }
 
+/** Share of the cycle spent breathing in, before the gentle hold. */
+export const DEFAULT_INHALE_RATIO = 0.35;
+
+/** Share of the cycle spent holding, between the in-breath and the out-breath. */
+export const DEFAULT_HOLD_RATIO = 0.15;
+
 /**
- * Inhale is the first 40% of the period so the out-breath is a little longer.
+ * Inhale, a short hold, then a longer out-breath.
+ * The default split is 35% in, 15% hold, 50% out.
  * @param {number} elapsedMs
  * @param {number} periodMs
- * @returns {{ phase: "inhale" | "exhale", progress: number, cycle: number }}
+ * @param {number} [holdRatio]
+ * @returns {{ phase: "inhale" | "hold" | "exhale", progress: number, cycle: number }}
  */
-export function breathPhase(elapsedMs, periodMs) {
+export function breathPhase(elapsedMs, periodMs, holdRatio = DEFAULT_HOLD_RATIO) {
   const period = Number.isFinite(periodMs) && periodMs > 0 ? periodMs : TARGET_PERIOD_MS;
   const elapsed = Number.isFinite(elapsedMs) && elapsedMs > 0 ? elapsedMs : 0;
+  let hold = Number(holdRatio);
+  if (!Number.isFinite(hold)) hold = DEFAULT_HOLD_RATIO;
+  hold = Math.min(0.4, Math.max(0, hold));
+  let inhale = DEFAULT_INHALE_RATIO;
+  if (inhale + hold > 0.85) inhale = Math.max(0.2, 0.85 - hold);
   const cyclePos = elapsed % period;
-  const inhaleUntil = period * 0.4;
   const cycle = cyclePos / period;
+  const inhaleUntil = period * inhale;
+  const holdUntil = period * (inhale + hold);
   if (cyclePos < inhaleUntil) {
-    return { phase: "inhale", progress: cyclePos / inhaleUntil, cycle };
+    return { phase: "inhale", progress: inhaleUntil === 0 ? 0 : cyclePos / inhaleUntil, cycle };
   }
-  const exhaleSpan = period - inhaleUntil;
+  if (cyclePos < holdUntil) {
+    const span = holdUntil - inhaleUntil;
+    return { phase: "hold", progress: span === 0 ? 0 : (cyclePos - inhaleUntil) / span, cycle };
+  }
+  const exhaleSpan = period - holdUntil;
   return {
     phase: "exhale",
-    progress: exhaleSpan === 0 ? 0 : (cyclePos - inhaleUntil) / exhaleSpan,
+    progress: exhaleSpan === 0 ? 0 : (cyclePos - holdUntil) / exhaleSpan,
     cycle,
   };
 }

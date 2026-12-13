@@ -5,6 +5,7 @@ import {
   TARGET_PERIOD_MS,
   breathPhase,
   breathsPerMin,
+  DEFAULT_HOLD_RATIO,
   nextGuidedPeriodMs,
   peakToPeakIntervals,
   restingPeriodMs,
@@ -58,13 +59,23 @@ test("guided period stays inside a calm range", () => {
   assert.equal(nextGuidedPeriodMs(Number.NaN), TARGET_PERIOD_MS);
 });
 
-test("breath phase uses a longer out-breath", () => {
-  assert.deepEqual(breathPhase(0, 10_000).phase, "inhale");
-  assert.equal(breathPhase(2_000, 10_000).phase, "inhale");
-  assert.ok(Math.abs(breathPhase(2_000, 10_000).progress - 0.5) < 1e-9);
-  assert.equal(breathPhase(4_000, 10_000).phase, "exhale");
-  assert.equal(breathPhase(4_000, 10_000).progress, 0);
-  assert.equal(breathPhase(7_000, 10_000).phase, "exhale");
+test("breath phase uses inhale, hold, and a longer out-breath", () => {
+  assert.equal(DEFAULT_HOLD_RATIO, 0.15);
+  assert.equal(breathPhase(0, 10_000).phase, "inhale");
+  assert.equal(breathPhase(1_750, 10_000).phase, "inhale");
+  assert.ok(Math.abs(breathPhase(1_750, 10_000).progress - 0.5) < 1e-9);
+  assert.equal(breathPhase(3_499, 10_000).phase, "inhale");
+  assert.equal(breathPhase(3_500, 10_000).phase, "hold");
+  assert.equal(breathPhase(3_500, 10_000).progress, 0);
+  assert.equal(breathPhase(4_250, 10_000).phase, "hold");
+  assert.ok(Math.abs(breathPhase(4_250, 10_000).progress - 0.5) < 1e-9);
+  assert.equal(breathPhase(4_999, 10_000).phase, "hold");
+  assert.equal(breathPhase(5_000, 10_000).phase, "exhale");
+  assert.equal(breathPhase(5_000, 10_000).progress, 0);
+  assert.equal(breathPhase(7_500, 10_000).phase, "exhale");
+  assert.ok(Math.abs(breathPhase(7_500, 10_000).progress - 0.5) < 1e-9);
+  assert.equal(breathPhase(3_600, 10_000, 0).phase, "exhale");
+  assert.equal(breathPhase(3_400, 10_000, 0).phase, "inhale");
 });
 
 test("trace samples keep microsecond spacing and do not invent points", () => {

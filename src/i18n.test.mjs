@@ -48,8 +48,22 @@ test("copy stays inside adult wellness wording", () => {
     }
     assert.match(COPY[locale].disclaimer, /NefasTide/);
     assert.match(COPY[locale].disclaimer, /18/);
-    assert.equal(COPY[locale].sampleReplay, "Sample Replay Mode");
+    assert.match(COPY[locale].disclaimer, /not for diagnosis or treatment/i);
+    assert.match(COPY[locale].keyboard, /\bR\b/);
+    assert.match(COPY[locale].keyboard, /\bL\b/);
+    assert.match(COPY[locale].keyboard, /Space/);
+    assert.match(COPY[locale].keyboard, /\bM\b/);
+    assert.match(COPY[locale].keyboard, /Esc/);
   }
+  assert.equal(COPY.en.sampleReplay, "Sample Replay Mode");
+  assert.notEqual(COPY.am.sampleReplay, COPY.en.sampleReplay);
+  assert.notEqual(COPY.om.sampleReplay, COPY.en.sampleReplay);
+  assert.equal(COPY.am.sampleReplay, "የተቀዳ ናሙና");
+  assert.equal(COPY.om.sampleReplay, "Fakkeenya galmaa'e");
+  assert.doesNotMatch(COPY.am.cModes, /Sample Replay Mode/);
+  assert.doesNotMatch(COPY.om.cModes, /Sample Replay Mode/);
+  assert.equal(COPY.en.rhythmVar, "Heart rhythm variation (HRV)");
+  assert.doesNotMatch(COPY.en.cLocal, /breathing variability/i);
   assert.match(COPY.en.disclaimer, /mindful breathing/i);
   assert.match(COPY.en.disclaimer, /adults 18 and older/i);
   assert.match(COPY.en.disclaimer, /not for diagnosis or treatment/i);

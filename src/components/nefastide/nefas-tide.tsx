@@ -93,17 +93,11 @@ function smoothstep(value: number) {
   return t * t * (3 - 2 * t);
 }
 
-function guideMotion(step: { phase: "inhale" | "exhale"; progress: number }): {
-  name: GuideName;
-  swell: number;
-} {
-  const progress = Math.min(1, Math.max(0, step.progress));
-  if (step.phase === "inhale") {
-    if (progress >= 0.7) return { name: "hold", swell: 1 };
-    return { name: "inhale", swell: smoothstep(progress / 0.7) };
-  }
-  if (progress <= 0.2) return { name: "hold", swell: 1 };
-  return { name: "exhale", swell: 1 - smoothstep((progress - 0.2) / 0.8) };
+function swellFor(phase: GuideName, progress: number) {
+  const eased = smoothstep(progress);
+  if (phase === "hold") return 1;
+  if (phase === "inhale") return eased;
+  return 1 - eased;
 }
 
 function speakLine(text: string, locale: Locale) {
@@ -143,7 +137,7 @@ export function NefasTide() {
   const [run, setRun] = useState<Run>("idle");
   const [coach, setCoach] = useState("");
   const [banner, setBanner] = useState("");
-  const [phase, setPhase] = useState<"inhale" | "exhale">("inhale");
+  const [phase, setPhase] = useState<GuideName>("inhale");
   const [guidePhase, setGuidePhase] = useState<GuideName>("inhale");
   const [readiness, setReadiness] = useState("");
   const [tideLocked, setTideLocked] = useState(false);
@@ -180,7 +174,7 @@ export function NefasTide() {
   const lastCueRef = useRef("");
   const lastCueAtRef = useRef(0);
   const lastCountdownRef = useRef<number | null>(null);
-  const phaseRef = useRef<"inhale" | "exhale">("inhale");
+  const phaseRef = useRef<GuideName>("inhale");
   const guidePhaseRef = useRef<GuideName>("inhale");
   const reducedRef = useRef(false);
   const driftRef = useRef(0);
@@ -281,23 +275,21 @@ export function NefasTide() {
       elapsed = 0;
     }
     const step = breathPhase(elapsed, periodRef.current);
-    const motion = guideMotion(step);
+    const swell = swellFor(step.phase, step.progress);
     if (!reducedRef.current) driftRef.current += 0.012;
-    tideRef.current?.setLevel(0.16 + motion.swell * 0.78, driftRef.current, !reducedRef.current);
-    if (soundRef.current) audioRef.current?.setSwell(motion.swell);
-    if (motion.name !== guidePhaseRef.current) {
-      guidePhaseRef.current = motion.name;
-      setGuidePhase(motion.name);
-      setStatusNote(translate(localeRef.current, motion.name));
+    tideRef.current?.setLevel(0.16 + swell * 0.78, driftRef.current, !reducedRef.current);
+    if (soundRef.current) audioRef.current?.setSwell(swell);
+    if (step.phase !== guidePhaseRef.current) {
+      guidePhaseRef.current = step.phase;
+      phaseRef.current = step.phase;
+      setGuidePhase(step.phase);
+      setPhase(step.phase);
+      setStatusNote(translate(localeRef.current, step.phase));
       if (soundRef.current && phaseChimeRef.current) {
-        audioRef.current?.chime(motion.name);
+        audioRef.current?.chime(step.phase);
       }
       const voicePhase = speechRef.current && speakTideRef.current;
-      if (voicePhase) speakLine(translate(localeRef.current, motion.name), localeRef.current);
-    }
-    if (step.phase !== phaseRef.current) {
-      phaseRef.current = step.phase;
-      setPhase(step.phase);
+      if (voicePhase) speakLine(translate(localeRef.current, step.phase), localeRef.current);
     }
     const bpm = breathsPerMin(periodRef.current);
     if (bpm != null) {
@@ -713,7 +705,7 @@ export function NefasTide() {
         if (replayOnRef.current) return;
         setSignalHz(typeof event.hz === "number" ? event.hz : null);
         setSignalLow(event.low);
-        if (event.low) setStatusNote(translate(localeRef.current, "lowFps"));
+        if (event.low) setStatusNote(translate(localeRef.current, "metricSlow"));
         return;
       }
       if (event.type === "readiness") {
@@ -1178,7 +1170,7 @@ export function NefasTide() {
                 <p className="text-sm leading-relaxed text-mist tabular-nums">
                   {translate(locale, "signalRate")}:{" "}
                   {signalHz == null ? translate(locale, "signalRateIdle") : `${signalHz.toFixed(1)} / s`}
-                  {signalLow ? ` ${translate(locale, "lowFps")}` : ""}
+                  {signalLow ? ` ${translate(locale, "metricSlow")}` : ""}
                 </p>
               ) : null}
               {screen === "live" && !replayOn && preview ? (
@@ -1367,7 +1359,7 @@ export function NefasTide() {
                   : `${signalHz.toFixed(1)} / s`}
               </p>
               {signalLow && !replayOn ? (
-                <p className="text-sm leading-relaxed text-mist">{translate(locale, "lowFps")}</p>
+                <p className="text-sm leading-relaxed text-mist">{translate(locale, "metricSlow")}</p>
               ) : null}
             </section>
             <section className="settings-section" aria-labelledby="session-heading">
