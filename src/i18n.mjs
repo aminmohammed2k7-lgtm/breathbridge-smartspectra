@@ -25,7 +25,8 @@ export const COPY = {
     dHistory: "No breathing or pulse history is kept. You can delete local preferences.",
     dOnline:
       "Live sensing needs internet only to validate the Presage API key and count credits. It does not run offline.",
-    dTelemetry: "No usage telemetry is sent, and no outside AI service writes the cues.",
+    dTelemetry: "Usage telemetry is off. Live mode still makes Presage API calls to check the key and count credits.",
+    dLocal: "Cues are written in this app and spoken on this device. No outside service writes them.",
     optIn: "I agree to turn the camera on for this session.",
     liveAction: "Live companion",
     timerAction: "Camera-free timer",
@@ -130,6 +131,8 @@ export const COPY = {
     signalRate: "Signal rate",
     signalRateIdle: "No live signal yet",
     phaseChime: "Phase chime",
+    talking: "Talking",
+    warmLeft: "{n}s",
   },
   am: {
     tagline: "ያለ እይታ የሚመራ ትንፋሽ",
@@ -141,7 +144,8 @@ export const COPY = {
     dFrames: "ፍሬሞች በዚህ መሣሪያ ላይ ይቆያሉ። አይቀመጡም፣ አይላኩም።",
     dHistory: "የትንፋሽ ወይም የትርታ ታሪክ አይቀመጥም። የአካባቢ ምርጫዎችን መሰረዝ ይችላሉ።",
     dOnline: "ቀጥታ ስሜት ኢንተርኔት የሚፈልገው የPresage ቁልፍን ለማረጋገጥና ክሬዲት ለመቁጠር ብቻ ነው። ከመስመር ውጭ አይሰራም።",
-    dTelemetry: "የአጠቃቀም ቴሌሜትሪ አይላክም። ምልክቶቹን የውጭ አገልግሎት አይጽፍም።",
+    dTelemetry: "የአጠቃቀም ቴሌሜትሪ ጠፍቷል። ቀጥታ ሁኔታ ቁልፉን ለማረጋገጥና ክሬዲት ለመቁጠር Presageን አሁንም ይጠራል።",
+    dLocal: "ምልክቶቹ በዚህ መተግበሪያ ውስጥ ተጽፈዋል። በዚህ መሣሪያ ላይ ይነገራሉ። የውጭ አገልግሎት አይጽፋቸውም።",
     optIn: "ለዚህ ክፍለ ጊዜ ካሜራው እንዲበራ እስማማለሁ።",
     liveAction: "ቀጥታ አጋር",
     timerAction: "ካሜራ የሌለው ሰዓት",
@@ -246,6 +250,8 @@ export const COPY = {
     signalRate: "የምልክት ፍጥነት",
     signalRateIdle: "ቀጥታ ምልክት እስካሁን የለም",
     phaseChime: "የደረጃ ጥሪ",
+    talking: "እየተናገሩ ነው",
+    warmLeft: "{n} ሰ",
   },
   om: {
     tagline: "Hafuura ija malee qajeelfame",
@@ -258,7 +264,8 @@ export const COPY = {
     dHistory: "Seenaan hafuuraa yookaan dhahannaa hin kuufamu. Filannoo naannoo haquu dandeessu.",
     dOnline:
       "Hubannoon kallattii interneetii furtuu Presage mirkaneessuu fi kirediitii lakkaa'uuf qofa barbaada. Offline hin hojjetu.",
-    dTelemetry: "Odeeffannoon itti fayyadamaa hin ergamu. Gorsichi tajaajila alaa tokkolleen hin barreffamu.",
+    dTelemetry: "Odeeffannoon itti fayyadamaa cufaadha. Haalli kallattii furtuu mirkaneessuu fi kirediitii lakkaa'uuf Presage ammas ni waama.",
+    dLocal: "Gorsi appii kana keessatti barreffama, meeshaa kanatti dubbifamas. Tajaajilli alaa hin barreessu.",
     optIn: "Kaameeraan turtii kanaaf banamuuf nan hayyama.",
     liveAction: "Gargaaraa kallattii",
     timerAction: "Sa'aatii kaameeraa malee",
@@ -364,6 +371,8 @@ export const COPY = {
     signalRate: "Saffisa mallattoo",
     signalRateIdle: "Mallattoon kallattii ammatti hin jiru",
     phaseChime: "Sagalee sararaa",
+    talking: "Haasa'aa jiru",
+    warmLeft: "{n}s",
   },
 };
 
@@ -394,6 +403,16 @@ export function formatSettle(locale, seconds) {
   const n = Math.max(0, Math.round(Number(seconds)));
   const safe = Number.isFinite(n) ? n : 0;
   return translate(locale, "settlingLeft").replaceAll("{n}", String(safe));
+}
+
+/**
+ * @param {unknown} locale
+ * @param {unknown} seconds
+ */
+export function formatWarm(locale, seconds) {
+  const n = Math.max(0, Math.round(Number(seconds)));
+  const safe = Number.isFinite(n) ? n : 0;
+  return translate(locale, "warmLeft").replaceAll("{n}", String(safe));
 }
 
 /**

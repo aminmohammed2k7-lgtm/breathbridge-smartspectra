@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("breathbridge", {
+contextBridge.exposeInMainWorld("nefastide", {
   isDesktop: true,
   listCameras: () => ipcRenderer.invoke("bb:cameras"),
   checkReadiness: (opts) => ipcRenderer.invoke("bb:readiness", opts ?? {}),

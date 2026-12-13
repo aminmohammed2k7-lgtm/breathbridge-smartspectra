@@ -61,6 +61,11 @@ test("copy stays inside adult wellness wording", () => {
   assert.match(COPY.en.disclaimer, /adults 18 and older/i);
   assert.equal(COPY.en.sampleReplay, "Sample Replay Mode");
   assert.match(COPY.en.adultNotice, /18\+/);
+  assert.match(COPY.en.dTelemetry, /telemetry/i);
+  assert.match(COPY.en.dTelemetry, /API/);
+  for (const key of ["dOptIn", "dFrames", "dHistory", "dOnline", "dTelemetry", "dLocal"]) {
+    assert.ok(COPY.en[key].length > 10, key);
+  }
 });
 
 test("unknown keys fall back without throwing", () => {

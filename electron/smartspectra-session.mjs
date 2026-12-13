@@ -154,7 +154,20 @@ export function plainMetrics(decoded) {
       pulseRate: plainSeries(cardio.pulseRate),
       hrv: plainSeries(cardio.hrv),
     },
+    talking: latestTalking(body.face),
   };
+}
+
+/**
+ * Latest face.talking sample, if the SDK included one. Not requested as its own metric.
+ * @param {unknown} face
+ */
+function latestTalking(face) {
+  if (!face || typeof face !== "object") return false;
+  const series = /** @type {{ talking?: unknown }} */ (face).talking;
+  if (!Array.isArray(series) || series.length === 0) return false;
+  const last = series[series.length - 1];
+  return Boolean(last && typeof last === "object" && /** @type {{ detected?: unknown }} */ (last).detected === true);
 }
 
 /**

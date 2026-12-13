@@ -14,6 +14,27 @@ There are three modes:
 
 Live SDK mode does not work offline. If the network drops during Presage's key check, NefasTide says so, tears the old session down, and starts a new one when the check returns. It does not invent readings. A low frame rate that ends the SDK session (error 14) is different: that session is finished, and NefasTide does not restart it on its own.
 
+## Quick start
+
+Two judge paths. Both start from this folder.
+
+**Replay, no camera and no key**
+
+```bash
+npm install
+npm start
+```
+
+Choose Sample Replay Mode. The badge stays on the screen the whole time that sample is showing. No Presage key and no camera.
+
+**Live camera**
+
+```bash
+cp .env.example .env
+```
+
+Put your Presage key in `.env` as `SMARTSPECTRA_API_KEY`, or paste it in Settings. Confirm you are 18 or older, agree to the camera, then choose Live companion. Pulse waits 12 seconds, breathing rate waits 30 seconds, and rhythm variation waits 60 seconds. Each pill counts that wait down. Talking, or an unstable signal, hides the number.
+
 ## Setup
 
 Requires Node.js 20 or newer. The desktop shell uses Electron 33.
@@ -116,9 +137,10 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 2. On-device frames. Video frames are processed on this device. They are not saved and not uploaded. An optional low-resolution preview, if the SDK emits one, is shown in memory only and is never written to disk.
 3. No breath or pulse history. Breath, pulse, and rhythm numbers are not stored. Delete local preferences clears language, speech, sound, camera choice, and any remembered API key.
 4. Online key check. Live SDK mode needs internet solely to validate the Presage API key and count credits. It is not an offline live-sensing mode. The camera-free timer and Sample Replay Mode work with no network. If the periodic key check drops, NefasTide says it is reconnecting and pauses new readings until a new session is running.
-5. `enableTelemetry: false`. The SDK is constructed with telemetry disabled.
-6. Shutdown calls `destroy()`. If that method is missing, shutdown falls back to `stop()` with a short timeout so the window can close instead of waiting forever.
-7. No cloud LLM and no third-party AI. Cues are written in this repo and spoken by the device. Nothing is sent to an AI service.
+5. Usage telemetry is off (`enableTelemetry: false`). Live mode still makes Presage API calls to check the key and count credits. Turning telemetry off does not stop those calls. Sample Replay Mode and the camera-free timer do not make them.
+6. Cues are written in this app and spoken on this device. No outside service writes them.
+
+Closing the window calls `destroy()`. If that method is missing, shutdown falls back to `stop()` with a short timeout so the window can close instead of waiting forever.
 
 <details>
 <summary>End-user terms</summary>
@@ -136,7 +158,7 @@ The Presage developer terms govern this companion. Presage gives no warranty for
 5. Eyes closed. Leave Tide sound on. The inhale tone rises and the exhale tone falls. M mutes the sound. Phase chime is an optional turn cue in Settings.
 6. Keyboard. Space pauses or resumes. M mutes. Esc stops the camera.
 7. Signal rate. During a live session, Settings shows Signal rate. The main process counts metric arrivals over a rolling 3 second window, using a monotonic clock. It is not a guess. Below 15 per second, the existing slow-picture state is shown. Sample Replay Mode does not invent a rate.
-8. Telemetry stays off (`enableTelemetry: false`). Closing the window calls `destroy()`.
+8. Usage telemetry stays off (`enableTelemetry: false`). Live mode still makes Presage API calls to check the key and count credits. Closing the window calls `destroy()`.
 
 ## Live validation sessions
 
@@ -163,13 +185,14 @@ These rows are placeholders for real 90 second sessions. Do not treat them as re
 ## Project layout
 
 - `electron/main.mjs`: window, context isolation, IPC, and the local server the window loads
-- `electron/preload.cjs`: `window.breathbridge`
+- `electron/preload.cjs`: desktop bridge on `window.nefastide`
 - `electron/smartspectra-session.mjs`: SDK lifecycle, safe camera selection, no frame storage
 - `src/pacer.mjs`: peak-to-peak period and guided tide
 - `src/stability-gate.mjs`: confidence gates, readiness, camera choice, rejected metrics
 - `src/signal-rate.mjs`: rolling metric arrival rate
+- `src/vital-gate.mjs`: per-signal warm-up and talking hide
 - `src/i18n.mjs`: English, Amharic, and Afaan Oromo copy
-- `src/components/breathbridge/`: the companion interface
+- `src/components/nefastide/`: the companion interface
 
 ## License
 

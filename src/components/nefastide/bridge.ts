@@ -29,6 +29,6 @@ export type DesktopBridge = {
 
 declare global {
   interface Window {
-    breathbridge?: DesktopBridge;
+    nefastide?: DesktopBridge;
   }
 }
