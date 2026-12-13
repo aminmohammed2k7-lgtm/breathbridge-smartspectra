@@ -20,6 +20,8 @@ export const COPY = {
     waitingTide: "The tide is waiting.",
     disclaimer:
       "NefasTide is a non-medical wellness tool for mindful breathing, for adults 18 and older. It is not for diagnosis or treatment.",
+    wellbeingBanner:
+      "Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.",
     dOptIn: "The camera stays off until you agree. Esc turns it off at once.",
     dFrames: "Frames stay on this device. They are not saved or uploaded.",
     dHistory: "No breathing or pulse history is kept. You can delete local preferences.",
@@ -172,6 +174,8 @@ export const COPY = {
     lede: "በእንግሊዝኛ፣ በአማርኛ እና በአፋን ኦሮሞ የሚነገሩ አጫጭር ምልክቶች። ፍጥነቱ ከራስዎ ምት ሊጀምርና ወደ ደቂቃ ስድስት ትንፋሽ ሊቀርብ ይችላል።",
     waitingTide: "ማዕበሉ እየጠበቀ ነው።",
     disclaimer: "NefasTide ለ18 እና ከዚያ በላይ ለሆኑ ጎልማሶች የንቃተ ህሊና ትንፋሽ አጋር ነው። የዕለት ተዕለት መረጋጋት መሣሪያ ነው። ለምርመራ ወይም ለህክምና አይደለም። Not for diagnosis or treatment.",
+    wellbeingBanner:
+      "የዕለት ተዕለት ደህንነት ብቻ። Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.",
     dOptIn: "ካሜራው እስክትስማሙ ድረስ ጠፍቷል። Esc ወዲያውኑ ያጠፋዋል።",
     dFrames: "ፍሬሞች በዚህ መሣሪያ ላይ ይቆያሉ። አይቀመጡም፣ አይላኩም።",
     dHistory: "የትንፋሽ ወይም የትርታ ታሪክ አይቀመጥም። የአካባቢ ምርጫዎችን መሰረዝ ይችላሉ።",
@@ -321,6 +325,8 @@ export const COPY = {
     lede: "Gorsa gabaabaa Afaan Ingiliffaa, Amaariffaa fi Afaan Oromootiin. Saffisni dhahannaa keessan irraa jalqabee gara hafuura jahaa daqiiqatti dhiyaachuu danda'a.",
     waitingTide: "Yaa'ichi eegaa jira.",
     disclaimer: "NefasTide gargaaraa hafuuraa of hubannoo nama guddaa 18 fi isaa oliiti. Meeshaa tasgabbii guyyaa guyyaati. Murtoo qorannoo yookaan yaalaaf miti. Not for diagnosis or treatment.",
+    wellbeingBanner:
+      "Tasgabbii guyyaa guyyaa qofa. Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.",
     dOptIn: "Kaameeraan hanga hayyamtanitti cufaadha. Esc yeruma sanatti cufa.",
     dFrames: "Fireemonni meeshaa kana irratti hafa. Hin kuufamu, hin ergamu.",
     dHistory: "Seenaan hafuuraa yookaan dhahannaa hin kuufamu. Filannoo naannoo haquu dandeessu.",

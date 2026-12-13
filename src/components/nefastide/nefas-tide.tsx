@@ -624,6 +624,10 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       say("adultRequired");
       return;
     }
+    if (!consent) {
+      say("optIn");
+      return;
+    }
     const bridge = window.nefastide;
     if (!bridge?.isDesktop) {
       setBanner(translate(localeRef.current, "desktopOnly"));
@@ -683,7 +687,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     setRun("calibrating");
     say("calibrating");
     startLoop();
-  }, [adultOk, apiKey, breathingOnly, cameraId, clearReplay, say, startLoop]);
+  }, [adultOk, apiKey, breathingOnly, cameraId, clearReplay, consent, say, startLoop]);
 
   const onSpace = useCallback(() => {
     const current = runRef.current;
@@ -1005,7 +1009,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const amharic = locale === "am";
   const display = amharic ? "font-ethiopic" : "font-display";
   const inSession = screen !== "home";
-  const primary = "min-h-11 rounded-full bg-sand px-5 text-base font-medium text-night";
+  const primary =
+    "min-h-11 rounded-full bg-sand px-5 text-base font-medium text-night hover:bg-sand-deep disabled:cursor-not-allowed disabled:opacity-55";
   const quiet = "min-h-11 rounded-full border border-mist/30 bg-deep px-5 text-base text-foam";
   const langOn = "bg-sand font-medium text-night";
   const langOff = "bg-transparent text-foam";
@@ -1077,6 +1082,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     <div className={amharic ? "min-h-dvh text-foam font-ethiopic" : "min-h-dvh text-foam font-sans"}>
       {replayOn ? <p className="sample-pin">{translate(locale, "samplePin")}</p> : null}
       {hosted ? <p className="browser-banner">{translate(locale, "browserBanner")}</p> : null}
+      <p className="wellbeing-banner" role="note">
+        {translate(locale, "wellbeingBanner")}
+      </p>
       <p className="sr-only" aria-live="assertive" aria-atomic="true">
         {coach}
       </p>

@@ -41,9 +41,17 @@ test("every locale has the same non-empty lines", () => {
   }
 });
 
+const BOUNDARY =
+  "Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.";
+
 test("copy stays inside adult wellness wording", () => {
   for (const locale of LOCALES) {
     for (const [key, line] of Object.entries(COPY[locale])) {
+      if (key === "wellbeingBanner") {
+        assert.ok(line.includes(BOUNDARY), `${locale}.wellbeingBanner`);
+        assert.equal(BANNED.test(line.replace(BOUNDARY, "")), false, `${locale}.wellbeingBanner`);
+        continue;
+      }
       assert.equal(BANNED.test(line), false, `${locale}.${key} is outside wellness wording: ${line}`);
     }
     assert.match(COPY[locale].disclaimer, /NefasTide/);

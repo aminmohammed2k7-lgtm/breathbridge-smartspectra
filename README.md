@@ -2,7 +2,9 @@
 
 NefasTide is a desktop companion for mindful breathing, for adults 18 and older. It speaks and shows captions in English, Amharic, and Afaan Oromo. It is an everyday calm and accessibility tool. The app is NefasTide.
 
-Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing still needs the desktop app and a Presage key. The files are already in `docs/` on `main`. If the link answers 404, turn on GitHub Pages for the `main` branch and the `/docs` folder.
+Everyday wellbeing experience only. Not cleared for medical diagnosis, treatment, or clinical decision-making.
+
+Try the breath clock with no install: [Sample Replay on GitHub Pages](https://aminmohammed2k7-lgtm.github.io/nefastide-smartspectra/). That page is the recorded sample only. Live camera sensing runs in the Electron app on this computer, not in the browser. The files are already in `docs/` on `main`. If the link answers 404, turn on GitHub Pages for the `main` branch and the `/docs` folder. A live camera demo video has not been recorded. Do not treat the replay page as a camera session.
 
 ![Guided breathing tide](screenshots/tide-guiding.png)
 
@@ -39,7 +41,9 @@ Put your Presage key in `.env` as `SMARTSPECTRA_API_KEY`, or paste it in Setting
 
 ## Setup
 
-Requires Node.js 20 or newer. The desktop shell uses Electron 33.
+Desktop only. Node.js 20 or newer and Electron 33 on Windows, macOS, or Linux. This repo has no Android SDK target and no Xcode target. A browser page cannot load the native camera runtime.
+
+One command opens the app after dependencies are installed: `npm start`. It builds the production bundle if needed, then opens Electron. Replay needs no API key. Live camera needs a blank-to-fill key in `.env`.
 
 ```bash
 npm install
