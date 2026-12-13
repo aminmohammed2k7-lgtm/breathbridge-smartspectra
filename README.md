@@ -121,9 +121,7 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 ## Keyboard and captions
 
-- Space pauses or resumes. On the home screen it starts the camera-free tide. While marking breaths, Space records the next breath.
-- M mutes or unmutes the chime.
-- Esc stops the camera at once and ends the session. On the home screen it closes Settings.
+- Space starts, pauses, or resumes. R toggles Sample Replay Mode. M toggles the audio pacer. L cycles language. Esc stops the camera.
 - Enter activates the focused control. Tab moves through the language switch, the 18+ confirmation, the camera agreement, and every action.
 - Captions stay on even if this device has no Amharic or Oromo voice. Speech uses the device speech engine (Web Speech API), not a cloud model. Phase changes are also announced with a polite live region.
 - Tide sound is synthesized in the browser with the Web Audio API. Turn it off with Tide sound or with M. During Sample Replay Mode the chime and spoken in and out cues run when speech is left on, so the pacer works with your eyes closed.
@@ -133,32 +131,34 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 ## Consent and data handling
 
-1. 18+ and explicit opt-in. The start screen shows an 18+ adult wellness notice. The camera stays off until you confirm you are 18 or older and agree for this session. Neither choice is remembered. Esc turns the camera off immediately. Sample Replay Mode does not open the camera and does not need a key.
-2. On-device frames. Video frames are processed on this device. They are not saved and not uploaded. An optional low-resolution preview, if the SDK emits one, is shown in memory only and is never written to disk.
-3. No breath or pulse history. Breath, pulse, and rhythm numbers are not stored. Delete local preferences clears language, speech, sound, camera choice, and any remembered API key.
-4. Online key check. Live SDK mode needs internet solely to validate the Presage API key and count credits. It is not an offline live-sensing mode. The camera-free timer and Sample Replay Mode work with no network. If the periodic key check drops, NefasTide says it is reconnecting and pauses new readings until a new session is running.
-5. Usage telemetry is off (`enableTelemetry: false`). Live mode still makes Presage API calls to check the key and count credits. Turning telemetry off does not stop those calls. Sample Replay Mode and the camera-free timer do not make them.
-6. Cues are written in this app and spoken on this device. No outside service writes them.
+1. Adults 18 and older only. The camera stays off until you confirm your age and agree for this session. Neither choice is remembered.
+2. NefasTide is a non-medical wellness tool for mindful breathing. It is not for diagnosis or treatment.
+3. Camera frames are processed on this device for breathing, pulse, and breathing variability only. They are not saved and not uploaded.
+4. `enableTelemetry: false`. No cloud video storage. Live mode still calls Presage to check the key and count credits. Sample Replay Mode and the camera-free timer do not.
+5. You can stop the camera at any time. Esc turns it off immediately.
+6. Live Camera and Sample Replay Mode stay separate. Sample Replay Mode never opens the camera and never needs a key. The header badge names the mode you are in.
 
 Closing the window calls `destroy()`. If that method is missing, shutdown falls back to `stop()` with a short timeout so the window can close instead of waiting forever.
 
 <details>
 <summary>End-user terms</summary>
 
-The Presage developer terms govern this companion. Presage gives no warranty for it and accepts no liability for it. Do not reverse engineer the SDK. This companion is not for health decisions. Support goes to the developer.
+The Presage developer terms govern this companion. Presage gives no warranty for it and accepts no liability for it. Do not reverse engineer the SDK. This companion is not for diagnosis or treatment. Support goes to the developer.
 
 </details>
 
-## How judges can test
+## How Judges Can Test (2 Paths: Instant Sample Replay vs Live Camera)
 
-1. Sample Replay Mode. No camera and no API key. The tide, stability pills, language switch, and eyes-closed audio start immediately. The screen is labeled Sample Replay Mode.
-2. Camera-free timer. Space starts a gentle tide. Match my breath uses three taps you choose. Nothing on that screen is a camera reading.
-3. Live mode. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The desktop app opens the camera at 1280x720, 30 fps.
-4. Language. Switch English, Amharic, and Afaan Oromo. Spoken in, hold, and out cues follow the language you picked, in Sample Replay Mode and in the camera-free timer.
-5. Eyes closed. Leave Tide sound on. The inhale tone rises and the exhale tone falls. M mutes the sound. Phase chime is an optional turn cue in Settings.
-6. Keyboard. Space pauses or resumes. M mutes. Esc stops the camera.
-7. Signal rate. During a live session, Settings shows Signal rate. The main process counts metric arrivals over a rolling 3 second window, using a monotonic clock. It is not a guess. Below 15 per second, the existing slow-picture state is shown. Sample Replay Mode does not invent a rate.
-8. Usage telemetry stays off (`enableTelemetry: false`). Live mode still makes Presage API calls to check the key and count credits. Closing the window calls `destroy()`.
+Path 1, Instant Sample Replay. Press Sample Replay Mode, or press R. No camera and no API key. The header says Sample Replay Mode. For a few seconds the badge says "Center face in soft light" and the metric pills count down instead of showing numbers. Pulse can appear after 12 seconds, breathing rate after 30 seconds, and breathing variability after 60 seconds. A later stretch shows Talking, then Hold still, and numbers stay hidden during those pauses. The audio pacer rises on the inhale and falls on the exhale. M toggles it. L cycles English, Amharic, and Afaan Oromo.
+
+Path 2, Live Camera. Confirm you are 18 or older, agree to the camera, and add a Presage key in Settings. The header says Live Camera. The desktop app opens the camera at 1280x720, 30 fps. The same warm-up pills and framing pauses apply to the real sensor. Esc stops the camera at once.
+
+Also:
+
+- Space starts, pauses, or resumes. The shortcut bar at the bottom lists Space, R, M, and L.
+- Spoken cues follow the language you picked, including "Center face in soft light" and "Breathing signal locked".
+- If the system asks for reduced motion, the tide becomes a quiet progress bar. The level still follows the breath.
+- Signal rate is in Settings during a live session. It is measured, not guessed. Telemetry stays off. Closing the window calls `destroy()`.
 
 ## Live validation sessions
 

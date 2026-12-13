@@ -15,6 +15,7 @@ test("each vital waits out its own warm-up and stays hidden while talking or uns
   assert.equal(vitalWindow("hrv", 90_000, 46, true).show, false);
   assert.equal(vitalWindow("pulse", 20_000, null, false).show, false);
   assert.equal(vitalWindow("pulse", 20_000, null, false).remainingSec, 0);
+  assert.equal(vitalWindow("pulse", 20_000, 0, false).show, false);
 });
 
 test("talking is read from the packet or the hint", () => {

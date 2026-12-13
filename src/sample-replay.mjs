@@ -54,3 +54,20 @@ export function sampleFrame(trace = sampleTrace()) {
     },
   };
 }
+
+/**
+ * Judge replay timeline. Framing and talking pauses hide numbers.
+ * The recorded values themselves are not changed.
+ * @param {number} elapsedMs
+ */
+export function replayMoment(elapsedMs) {
+  const elapsed = Number(elapsedMs);
+  const t = Number.isFinite(elapsed) && elapsed > 0 ? elapsed : 0;
+  const frame = sampleFrame(sampleTrace()).frame;
+  if (t < 4500) return { frame, hold: /** @type {const} */ ("frame"), talking: false };
+  if (t >= 14000 && t < 18000) {
+    return { frame: { ...frame, talking: true }, hold: /** @type {const} */ ("talk"), talking: true };
+  }
+  if (t >= 22000 && t < 26000) return { frame, hold: /** @type {const} */ ("move"), talking: false };
+  return { frame, hold: /** @type {const} */ (""), talking: false };
+}

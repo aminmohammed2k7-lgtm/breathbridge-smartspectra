@@ -34,14 +34,17 @@ function wavePath(level: number, drift: number, amplitude: number, waves: number
 
 export const TidePool = forwardRef<
   TideHandle,
-  { resting: boolean; phaseLabel: string; caption: string; compact?: boolean }
->(function TidePool({ resting, phaseLabel, caption, compact = false }, ref) {
+  { resting: boolean; phaseLabel: string; caption: string; compact?: boolean; reduced?: boolean }
+>(function TidePool({ resting, phaseLabel, caption, compact = false, reduced = false }, ref) {
   const clipId = `tide-${useId().replace(/:/g, "")}`;
   const back = useRef<SVGPathElement>(null);
   const offset = useRef<SVGPathElement>(null);
   const mid = useRef<SVGPathElement>(null);
   const front = useRef<SVGPathElement>(null);
   const ring = useRef<SVGCircleElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const reducedNow = useRef(reduced);
+  reducedNow.current = reduced;
   const target = useRef({ swell: 0.42, driftEnabled: false });
   const shown = useRef(0.42);
   const drift = useRef(0.2);
@@ -81,7 +84,11 @@ export const TidePool = forwardRef<
       }
       const amount = shown.current;
       const shift = driftOn ? drift.current : 0;
-      if (driftOn || Math.abs(before - goal) >= 0.0005) {
+      if (reducedNow.current && bar.current) {
+        bar.current.style.width = `${Math.round(amount * 100)}%`;
+        bar.current.style.opacity = String(0.45 + amount * 0.5);
+      }
+      if (!reducedNow.current && (driftOn || Math.abs(before - goal) >= 0.0005)) {
         back.current?.setAttribute("d", wavePath(Math.max(0.05, amount - 0.16), shift * 0.7 + 0.4, 7, 1.1));
         offset.current?.setAttribute("d", wavePath(Math.max(0.08, amount - 0.08), shift * 0.85 + 2.4, 8, 1.25));
         mid.current?.setAttribute("d", wavePath(Math.max(0.1, amount - 0.02), shift + 1.15, 9, 1));
@@ -98,7 +105,10 @@ export const TidePool = forwardRef<
 
   return (
     <div className={resting ? "tide-stage tide-rest" : "tide-stage"}>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="tide-svg" aria-hidden="true">
+      <div className={reduced ? "tide-fallback" : "tide-fallback tide-fallback-off"} aria-hidden="true">
+        <div ref={bar} className="tide-fallback-fill" />
+      </div>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className={reduced ? "tide-svg tide-svg-off" : "tide-svg"} aria-hidden="true">
         <defs>
           <clipPath id={clipId}>
             <circle cx="120" cy="120" r="100" />

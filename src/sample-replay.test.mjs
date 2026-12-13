@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { peakToPeakIntervals, samplesFromTrace, settledBreathPeriod } from "./pacer.mjs";
-import { sampleFrame, sampleTrace, SAMPLE_HRV, SAMPLE_PERIOD_MS, SAMPLE_PULSE } from "./sample-replay.mjs";
+import {
+  replayMoment,
+  sampleFrame,
+  sampleTrace,
+  SAMPLE_HRV,
+  SAMPLE_PERIOD_MS,
+  SAMPLE_PULSE,
+} from "./sample-replay.mjs";
 import { gatedDisplay, metricsForSession } from "./stability-gate.mjs";
 
 test("the recorded sample settles the tide and never asks for signal 16", () => {
@@ -16,4 +23,21 @@ test("the recorded sample settles the tide and never asks for signal 16", () => 
   assert.ok(Math.abs((display.breathingRate ?? 0) - 60_000 / SAMPLE_PERIOD_MS) < 0.001);
   const samples = samplesFromTrace(recorded.frame.breathing.upperTrace, recorded.timestampUs);
   assert.equal(settledBreathPeriod(peakToPeakIntervals(samples)), SAMPLE_PERIOD_MS);
+});
+
+test("replay pauses for framing, talking, and movement without signal 16", () => {
+  const early = replayMoment(1000);
+  const quiet = replayMoment(10_000);
+  const talking = replayMoment(15_000);
+  const moving = replayMoment(23_000);
+  assert.equal(early.hold, "frame");
+  assert.equal(quiet.hold, "");
+  assert.equal(quiet.talking, false);
+  assert.equal(talking.hold, "talk");
+  assert.equal(talking.talking, true);
+  assert.equal(moving.hold, "move");
+  for (const moment of [early, quiet, talking, moving]) {
+    assert.equal(JSON.stringify(moment).includes("ARTERIAL"), false);
+    assert.equal(gatedDisplay(moment.frame).pulse, SAMPLE_PULSE);
+  }
 });

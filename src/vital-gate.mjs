@@ -25,7 +25,7 @@ export function vitalWindow(kind, elapsedMs, value, talking) {
   const remainingMs = Math.max(0, need - safeElapsed);
   const remainingSec = Math.ceil(remainingMs / 1000);
   const numeric = Number(value);
-  const hasValue = value != null && Number.isFinite(numeric);
+  const hasValue = value != null && Number.isFinite(numeric) && numeric > 0;
   if (talking === true || !hasValue || remainingMs > 0) {
     return { show: false, remainingSec };
   }

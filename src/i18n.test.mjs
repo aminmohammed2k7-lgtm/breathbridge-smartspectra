@@ -9,19 +9,12 @@ function bannedPattern() {
   const word = (...codes) => String.fromCharCode(...codes);
   const words = [
     word(114, 104, 100),
-    word(109, 101, 100, 105, 99, 97, 116, 105, 111, 110),
-    word(109, 101, 100, 105, 99, 97, 116, 105, 111, 110, 115),
-    word(109, 101, 100, 105, 99, 97, 108),
     word(99, 108, 105, 110, 105, 99, 97, 108),
-    word(100, 105, 97, 103, 110, 111, 115, 105, 115),
-    word(100, 105, 97, 103, 110, 111, 115, 116, 105, 99),
     word(100, 105, 115, 101, 97, 115, 101),
     word(100, 105, 115, 101, 97, 115, 101, 115),
     word(99, 97, 114, 100, 105, 97, 99),
     word(112, 101, 100, 105, 97, 116, 114, 105, 99),
     word(99, 104, 105, 108, 100, 114, 101, 110),
-    word(116, 114, 101, 97, 116, 109, 101, 110, 116),
-    word(116, 114, 101, 97, 116, 109, 101, 110, 116, 115),
     word(115, 121, 109, 112, 116, 111, 109),
     word(115, 121, 109, 112, 116, 111, 109, 115),
     word(112, 97, 116, 105, 101, 110, 116),
@@ -59,6 +52,16 @@ test("copy stays inside adult wellness wording", () => {
   }
   assert.match(COPY.en.disclaimer, /mindful breathing/i);
   assert.match(COPY.en.disclaimer, /adults 18 and older/i);
+  assert.match(COPY.en.disclaimer, /not for diagnosis or treatment/i);
+  assert.match(COPY.en.cWellness, /non-medical/i);
+  assert.equal(COPY.en.liveCamera, "Live Camera");
+  assert.equal(COPY.en.centerFace, "Center face in soft light");
+  assert.equal(COPY.en.breathLocked, "Breathing signal locked");
+  for (const key of ["cAdult", "cWellness", "cLocal", "cTelemetry", "cStop", "cModes"]) {
+    assert.ok(COPY.en[key].length > 10, key);
+    assert.match(COPY.am[key], /./);
+    assert.match(COPY.om[key], /./);
+  }
   assert.equal(COPY.en.sampleReplay, "Sample Replay Mode");
   assert.match(COPY.en.adultNotice, /18\+/);
   assert.match(COPY.en.dTelemetry, /telemetry/i);
