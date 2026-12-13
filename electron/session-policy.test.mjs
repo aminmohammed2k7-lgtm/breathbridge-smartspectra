@@ -16,6 +16,7 @@ import {
   isDecoderMissing,
   metricAttemptPlan,
   reconnectPlan,
+  processingReaction,
   requireDecoder,
 } from "./session-policy.mjs";
 
@@ -150,6 +151,24 @@ test("a missing metrics decoder throws instead of returning the raw buffer", () 
   const decode = (buf) => buf;
   assert.equal(requireDecoder(decode), decode);
   assert.equal(isDecoderMissing(new Error("other")), false);
+});
+
+test("a processing error is not a network error, and it does not reconnect", () => {
+  assert.equal(processingReaction(5), "session-error");
+  assert.equal(processingReaction(3), "running");
+  assert.equal(processingReaction(2), "sdk-starting");
+  assert.equal(processingReaction(1), "idle");
+  assert.equal(processingReaction(4), "ignore");
+  const seen = [];
+  const status = handleSdkError(8, "processing failed", {
+    classify: classifySdkError,
+    onStatus: (next) => seen.push(next),
+    onStop: () => seen.push("stop"),
+    onReconnect: () => seen.push("reconnect"),
+  });
+  assert.equal(status, "session-error");
+  assert.deepEqual(seen, ["session-error", "stop"]);
+  assert.equal(seen.includes("reconnect"), false);
 });
 
 test("a non-retryable error does not schedule a reconnect", () => {

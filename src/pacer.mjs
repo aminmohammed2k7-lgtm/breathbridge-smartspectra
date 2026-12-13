@@ -49,10 +49,8 @@ export function samplesFromTrace(trace, timestampUs) {
         point && typeof point === "object"
           ? Number(point.timestamp ?? point.timestampUs ?? point.t)
           : NaN;
-      const t = Number.isFinite(raw)
-        ? raw / 1000
-        : (Number.isFinite(eventMs) ? eventMs : 0) - (trace.length - 1 - i) * 33.3;
-      out.push({ t, value });
+      if (!Number.isFinite(raw)) continue;
+      out.push({ t: raw / 1000, value });
     }
     return out;
   }

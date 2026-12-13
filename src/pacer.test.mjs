@@ -92,6 +92,9 @@ test("trace samples keep microsecond spacing and do not invent points", () => {
   ]);
   assert.deepEqual(samplesFromTrace(null, 0), []);
   assert.deepEqual(samplesFromTrace({ value: 1.5 }, 2_000_000), [{ t: 2000, value: 1.5 }]);
+  assert.deepEqual(samplesFromTrace([{ value: 0.4 }, { value: 0.8, timestampUs: 4_000_000 }], 9_000_000), [
+    { t: 4000, value: 0.8 },
+  ]);
 });
 
 test("breaths per minute is null for an unusable period", () => {

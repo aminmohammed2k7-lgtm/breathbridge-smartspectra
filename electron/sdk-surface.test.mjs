@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   MetricType,
+  ProcessingStatus,
   SmartSpectraErrorCode,
   SmartSpectraSDK,
   ValidationCode,
@@ -13,6 +14,7 @@ import {
 import { TALKING_METRIC, classifySdkError } from "../src/stability-gate.mjs";
 import { cueFromValidation } from "../src/i18n.mjs";
 import { bindSessionInput, describeSdk } from "./smartspectra-session.mjs";
+import { processingReaction } from "./session-policy.mjs";
 
 test("the installed SDK contract is the one this app requests", async () => {
   const pkg = JSON.parse(
@@ -39,6 +41,11 @@ test("the installed SDK contract is the one this app requests", async () => {
   assert.equal(cueFromValidation(ValidationCode.kNoFaceFound, ""), "faceCamera");
   assert.equal(cueFromValidation(ValidationCode.kTooDark, ""), "brighterLight");
   assert.equal(classifySdkError(SmartSpectraErrorCode.kSustainedLowFrameRate, ""), "session-ended");
+  assert.equal(ProcessingStatus.kError, 5);
+  assert.equal(ProcessingStatus.kRunning, 3);
+  assert.equal(ProcessingStatus.kError, SmartSpectraErrorCode.kNetworkError);
+  assert.equal(processingReaction(ProcessingStatus.kError), "session-error");
+  assert.equal(classifySdkError(SmartSpectraErrorCode.kNetworkError, ""), "reconnecting");
   assert.notEqual(
     cueFromValidation(ValidationCode.kFaceTooFar, ""),
     classifySdkError(SmartSpectraErrorCode.kSustainedLowFrameRate, ""),

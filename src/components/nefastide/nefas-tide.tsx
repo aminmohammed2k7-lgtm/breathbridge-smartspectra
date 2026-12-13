@@ -1074,7 +1074,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         acceptRef.current = false;
         runRef.current = "idle";
         setRun("idle");
-        if (event.status === "session-ended") setEnded(true);
+        if (event.status === "session-ended" || event.status === "session-error") setEnded(true);
         if (event.status === "session-ended") {
           apiRef.current.cueStatus("sessionEnded", true);
           return;
@@ -1808,7 +1808,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 ) : null}
                 <button
                   type="button"
-                  className={sound ? quiet : `${quiet} opacity-70`}
+                  className={sound ? quiet : `${quiet} is-off`}
                   aria-pressed={sound}
                   onClick={() => setSound((value) => !value)}
                 >

@@ -440,12 +440,14 @@ html[lang="am-ET"] .eyebrow {
 }
 
 .phase-readout {
-  margin: 0.15rem 0 0;
-  min-height: 3.4rem;
+  margin: 0.35rem 0 0;
+  padding-top: 0.15rem;
+  min-height: 3.6rem;
   max-width: 22rem;
+  overflow: visible;
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 6vw, 3.4rem);
-  line-height: 1.25;
+  font-size: clamp(2.2rem, 5vw, 3rem);
+  line-height: 1.35;
   text-align: center;
   color: var(--color-foam);
 }
@@ -544,6 +546,12 @@ html[lang="am-ET"] .phase-readout-compact,
 
 .status-pill.tone-wait .status-pill-value {
   color: var(--color-sand);
+}
+
+button.is-off {
+  color: var(--color-mist);
+  border-color: var(--color-line);
+  opacity: 1;
 }
 
 .status-pill.tone-stale {

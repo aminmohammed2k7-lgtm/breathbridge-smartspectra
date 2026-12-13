@@ -102,7 +102,7 @@ These unavailable metrics are never requested, because they make `start()` fail 
 - `BASELINE`
 - `INHALE_EXHALE_RATIO`
 
-If a key cannot start the pulse signals, NefasTide can retry breathing signals only. It will say so. It will not fill in missing numbers.
+A unit test builds a Metrics protobuf with the installed SDK, decodes that buffer, and runs the same stability gates. The numbers in that test are a fixture. They are not a camera reading, and they are not written in the live validation table. Processing status 5 is `kError`: the session stops and the camera is released. Error code 5 is `kNetworkError`, a different event, and that one may reconnect. The two fives are not the same.
 
 A readiness check uses the session that is already running. It does not construct a second SDK next to a live one.
 

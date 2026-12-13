@@ -12,6 +12,7 @@ import {
   handleSdkError,
   isDecoderMissing,
   metricAttemptPlan,
+  processingReaction,
   reconnectPlan,
   requireDecoder,
 } from "./session-policy.mjs";
@@ -419,6 +420,7 @@ function wire(instance, decodeMetrics, sdkMod) {
   const running = sdkMod?.ProcessingStatus?.kRunning ?? 3;
   const idle = sdkMod?.ProcessingStatus?.kIdle ?? 1;
   const starting = sdkMod?.ProcessingStatus?.kStarting ?? 2;
+  const errored = sdkMod?.ProcessingStatus?.kError ?? 5;
   let sawRunning = false;
   instance.on?.("validationStatus", (code, timestampUs, hint) => {
     send({
@@ -429,16 +431,22 @@ function wire(instance, decodeMetrics, sdkMod) {
     });
   });
   instance.on?.("processingStatus", (status) => {
-    if (status === running) {
+    const reaction = processingReaction(status, { running, idle, starting, error: errored });
+    if (reaction === "running") {
       sawRunning = true;
       send({ type: "status", status: "running" });
       return;
     }
-    if (status === starting) {
+    if (reaction === "sdk-starting") {
       send({ type: "status", status: "sdk-starting" });
       return;
     }
-    if (status === idle && sawRunning && liveOpts.kind === "file") {
+    if (reaction === "session-error") {
+      send({ type: "status", status: "session-error" });
+      void stopLiveUnlocked({ silent: true });
+      return;
+    }
+    if (reaction === "idle" && sawRunning && liveOpts.kind === "file") {
       send({ type: "status", status: "file-ended" });
     }
   });

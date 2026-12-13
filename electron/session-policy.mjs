@@ -102,7 +102,7 @@ export function metricAttemptPlan(input) {
   return { action: "stop" };
 }
 
-const FATAL = new Set(["configuration", "camera-unavailable", "key-rejected", "credits"]);
+const FATAL = new Set(["configuration", "camera-unavailable", "key-rejected", "credits", "session-error"]);
 
 /**
  * Map one SDK error onto the public status path.
@@ -132,6 +132,25 @@ export function handleSdkError(code, message, handlers, retryable) {
   handlers.onStatus(status);
   if (FATAL.has(status)) handlers.onStop();
   return status;
+}
+
+/**
+ * Processing status is not an error code. 5 here is kError, not kNetworkError.
+ * kError ends the session. The host must release the camera. It must not reconnect.
+ * @param {unknown} status
+ * @param {{ running?: number, idle?: number, starting?: number, error?: number }} [codes]
+ * @returns {"running" | "sdk-starting" | "idle" | "session-error" | "ignore"}
+ */
+export function processingReaction(status, codes = {}) {
+  const running = codes.running ?? 3;
+  const idle = codes.idle ?? 1;
+  const starting = codes.starting ?? 2;
+  const errored = codes.error ?? 5;
+  if (status === running) return "running";
+  if (status === starting) return "sdk-starting";
+  if (status === errored) return "session-error";
+  if (status === idle) return "idle";
+  return "ignore";
 }
 
 /**
