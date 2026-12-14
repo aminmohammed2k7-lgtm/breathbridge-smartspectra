@@ -40,12 +40,11 @@ import {
   joinLiveLines,
   meterValue,
   modeCopyKey,
-  nextLocale,
   prefsWithoutKey,
+  shortcutFeedback,
   shortcutWhilePending,
   spaceKeyAction,
   splitLegacyPrefs,
-  statusVoiceKey,
   stopCopyKey,
 } from "@/a11y.mjs";
 
@@ -1297,23 +1296,26 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       }
       if (isField(event.target) || settingsRef.current) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "m" || event.key === "M") {
+      if (event.key === "m" || event.key === "M" || event.key === "l" || event.key === "L") {
         event.preventDefault();
-        const next = !statusCuesRef.current;
-        setStatusCues(next);
-        const line = translate(localeRef.current, statusVoiceKey(next));
-        announceRef.current(line);
-        speakLine(line, localeRef.current);
-        return;
-      }
-      if (event.key === "l" || event.key === "L") {
-        event.preventDefault();
-        const next = nextLocale(localeRef.current);
-        document.documentElement.lang = speechLang(next);
-        setLocale(next);
-        const line = LOCALE_LABELS[next];
-        announceRef.current(line);
-        if (speechRef.current || statusCuesRef.current) speakLine(line, next);
+        const feedback = shortcutFeedback({
+          key: event.key,
+          locale: localeRef.current,
+          statusOn: statusCuesRef.current,
+          speechOn: speechRef.current,
+        });
+        if (feedback?.kind === "status") {
+          setStatusCues(feedback.statusOn);
+          const line = translate(feedback.locale, feedback.copyKey);
+          announceRef.current(line);
+          if (feedback.speak) speakLine(line, feedback.locale);
+        } else if (feedback?.kind === "locale") {
+          document.documentElement.lang = speechLang(feedback.locale);
+          setLocale(feedback.locale);
+          const line = LOCALE_LABELS[feedback.locale];
+          announceRef.current(line);
+          if (feedback.speak) speakLine(line, feedback.locale);
+        }
         return;
       }
       if (event.key === "r" || event.key === "R") {

@@ -15,6 +15,7 @@ import {
   localeFromPrefs,
   nextLocale,
   publicErrorLine,
+  shortcutFeedback,
   statusVoiceKey,
 } from "./a11y.mjs";
 
@@ -117,6 +118,23 @@ test("language and status voice keys name the next state", () => {
   assert.equal(statusVoiceKey(true), "statusVoiceOn");
   assert.equal(statusVoiceKey(false), "statusVoiceOff");
   assert.equal(statusVoiceKey("yes"), "statusVoiceOff");
+  assert.deepEqual(shortcutFeedback({ key: "M", locale: "en", statusOn: true, speechOn: false }), {
+    kind: "status",
+    locale: "en",
+    statusOn: false,
+    copyKey: "statusVoiceOff",
+    speak: true,
+  });
+  assert.deepEqual(shortcutFeedback({ key: "l", locale: "am", statusOn: false, speechOn: false }), {
+    kind: "locale",
+    locale: "om",
+    speak: false,
+  });
+  assert.equal(
+    shortcutFeedback({ key: "L", locale: "om", statusOn: true, speechOn: false })?.speak,
+    true,
+  );
+  assert.equal(shortcutFeedback({ key: "r", locale: "en", statusOn: true, speechOn: true }), null);
 });
 
 test("reduced motion uses the standard media query", () => {

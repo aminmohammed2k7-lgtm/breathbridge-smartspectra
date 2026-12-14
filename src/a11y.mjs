@@ -183,3 +183,35 @@ export function nextLocale(current) {
 export function statusVoiceKey(on) {
   return on === true ? "statusVoiceOn" : "statusVoiceOff";
 }
+
+/**
+ * What the eyes-closed M and L keys should announce.
+ * M always speaks the new status, including the off confirmation.
+ * L speaks only when spoken coach or the status voice is already on.
+ * @param {{ key?: unknown, locale?: unknown, statusOn?: unknown, speechOn?: unknown }} input
+ * @returns {{ kind: "status", locale: "en" | "am" | "om", statusOn: boolean, copyKey: "statusVoiceOn" | "statusVoiceOff", speak: true } | { kind: "locale", locale: "en" | "am" | "om", speak: boolean } | null}
+ */
+export function shortcutFeedback(input) {
+  const key = String(input?.key || "").toLowerCase();
+  const locale = input?.locale === "am" || input?.locale === "om" ? input.locale : "en";
+  const statusOn = input?.statusOn === true;
+  const speechOn = input?.speechOn === true;
+  if (key === "m") {
+    const next = !statusOn;
+    return {
+      kind: "status",
+      locale,
+      statusOn: next,
+      copyKey: statusVoiceKey(next),
+      speak: true,
+    };
+  }
+  if (key === "l") {
+    return {
+      kind: "locale",
+      locale: nextLocale(locale),
+      speak: speechOn || statusOn,
+    };
+  }
+  return null;
+}
