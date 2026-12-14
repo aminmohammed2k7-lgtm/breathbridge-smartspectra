@@ -3,6 +3,15 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
+const GUARD_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
+
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -50,10 +59,7 @@ export function startStaticServer(rootDir) {
     const send = (status, body, type = "text/plain; charset=utf-8") => {
       res.writeHead(status, {
         "Content-Type": type,
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-        "X-Frame-Options": "DENY",
+        ...GUARD_HEADERS,
       });
       res.end(body);
     };
@@ -72,10 +78,7 @@ export function startStaticServer(rootDir) {
     const type = TYPES[path.extname(target).toLowerCase()] || "application/octet-stream";
     res.writeHead(200, {
       "Content-Type": type,
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer",
-      "X-Frame-Options": "DENY",
+      ...GUARD_HEADERS,
     });
     createReadStream(target).pipe(res);
   });

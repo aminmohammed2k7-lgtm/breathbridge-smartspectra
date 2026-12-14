@@ -154,6 +154,20 @@ export function processingReaction(status, codes = {}) {
 }
 
 /**
+ * Idle after a file has been running means playback finished.
+ * The host should tell the window and release the SDK. It must not reconnect.
+ * Camera idle is not the same event.
+ * @param {unknown} reaction
+ * @param {unknown} sawRunning
+ * @param {unknown} kind
+ * @returns {"end-file" | "ignore"}
+ */
+export function fileIdleAction(reaction, sawRunning, kind) {
+  if (reaction === "idle" && sawRunning === true && kind === "file") return "end-file";
+  return "ignore";
+}
+
+/**
  * @param {{ on: (name: string, fn: (...args: any[]) => void) => void }} emitter
  * @param {{ classify: (code: unknown, message: unknown) => string, onStatus: (status: string) => void, onStop: () => void, onReconnect: () => void }} handlers
  */

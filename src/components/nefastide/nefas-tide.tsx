@@ -40,8 +40,10 @@ import {
   meterValue,
   modeCopyKey,
   prefsWithoutKey,
+  shortcutWhilePending,
   spaceKeyAction,
   splitLegacyPrefs,
+  stopCopyKey,
 } from "@/a11y.mjs";
 
 type Locale = "en" | "am" | "om";
@@ -179,6 +181,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const [filePath, setFilePath] = useState("");
   const [pending, setPending] = useState<"" | "live" | "file">("");
   const starting = pending !== "";
+  const pendingRef = useRef<"" | "live" | "file">("");
+  pendingRef.current = pending;
   const [sdkBusy, setSdkBusy] = useState(false);
   const [sdkInfo, setSdkInfo] = useState<Awaited<ReturnType<DesktopBridge["describeSdk"]>> | null>(
     null,
@@ -349,10 +353,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     } catch {
       /* no audio device */
     }
-    const line = translate(
-      localeRef.current,
-      modeCopyKey("stopped", stopKindRef.current === "file"),
-    );
+    const line = translate(localeRef.current, stopCopyKey(stopKindRef.current));
     setCoach(line);
     setStatusNote(line);
     if (statusCuesRef.current) speakLine(line, localeRef.current);
@@ -674,6 +675,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   );
 
   const startReplay = useCallback(() => {
+    if (shortcutWhilePending(pendingRef.current, "r") === "ignore") return;
+    setPending("");
     genRef.current += 1;
     stopLoop();
     audioRef.current?.stop();
@@ -1244,7 +1247,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           homeButton,
         });
         if (action.prevent) event.preventDefault();
-        if (action.toggle) apiRef.current.onSpace();
+        if (action.toggle && shortcutWhilePending(pendingRef.current, "space") === "allow") {
+          apiRef.current.onSpace();
+        }
         return;
       }
       if (
@@ -1271,6 +1276,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       }
       if (event.key === "r" || event.key === "R") {
         event.preventDefault();
+        if (shortcutWhilePending(pendingRef.current, "r") === "ignore") return;
         if (replayOnRef.current) apiRef.current.stopAll();
         else apiRef.current.startReplay();
       }
@@ -1464,9 +1470,14 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     <div
       className={amharic ? "min-h-dvh text-foam font-ethiopic" : "min-h-dvh text-foam font-sans"}
     >
-      {replayOn || fileOn ? (
-        <p className={fileOn && !replayOn ? "sample-pin file-pin" : "sample-pin"} role="status">
-          {translate(locale, fileOn && !replayOn ? "filePin" : "samplePin")}
+      {screen === "live" ? (
+        <p
+          className={
+            replayOn ? "sample-pin" : fileOn ? "sample-pin file-pin" : "sample-pin live-pin"
+          }
+          role="status"
+        >
+          {translate(locale, replayOn ? "samplePin" : fileOn ? "filePin" : "livePin")}
         </p>
       ) : null}
       {hosted ? <p className="browser-banner">{translate(locale, "browserBanner")}</p> : null}
@@ -2174,7 +2185,9 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     spellCheck={false}
                     autoComplete="off"
                     aria-labelledby="file-heading"
-                    aria-describedby="file-note"
+                    aria-describedby={
+                      fileNamed && !fileOk ? "file-note file-field-error" : "file-note"
+                    }
                     aria-invalid={fileNamed && !fileOk ? true : undefined}
                     value={filePath}
                     onChange={(event) => setFilePath(event.target.value.slice(0, 1024))}
@@ -2194,6 +2207,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 <p id="file-note" className="text-sm leading-relaxed text-mist">
                   {translate(locale, "fileNote")}
                 </p>
+                {fileNamed && !fileOk ? (
+                  <p id="file-field-error" className="field-error" role="alert">
+                    {translate(locale, "fileType")}
+                  </p>
+                ) : null}
                 <p className="text-sm leading-relaxed text-mist">
                   {translate(locale, "fileSession")}
                 </p>

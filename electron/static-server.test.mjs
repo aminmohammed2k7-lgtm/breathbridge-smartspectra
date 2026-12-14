@@ -25,6 +25,11 @@ test("the desktop server answers from the built folder on loopback", async () =>
     assert.equal(response.status, 200);
     assert.match(await response.text(), /tide/);
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+    assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+    assert.equal(response.headers.get("cross-origin-resource-policy"), "same-origin");
+    assert.equal(response.headers.get("cache-control"), "no-store");
     const blocked = await new Promise((resolve, reject) => {
       const url = new URL(server.origin);
       const req = http.request(

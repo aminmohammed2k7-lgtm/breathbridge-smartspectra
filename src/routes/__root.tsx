@@ -14,7 +14,9 @@ export const Route = createRootRoute({
         content:
           "Eyes-free mindful breathing for adults, in English, Amharic, and Afaan Oromo.",
       },
-      { name: "theme-color", content: "#0e1a24" },
+      { name: "theme-color", content: "#0d171c" },
+      { name: "color-scheme", content: "dark" },
+      { name: "referrer", content: "no-referrer" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },

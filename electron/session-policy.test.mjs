@@ -15,6 +15,7 @@ import {
   handleSdkError,
   isDecoderMissing,
   metricAttemptPlan,
+  fileIdleAction,
   reconnectPlan,
   processingReaction,
   requireDecoder,
@@ -159,6 +160,10 @@ test("a processing error is not a network error, and it does not reconnect", () 
   assert.equal(processingReaction(2), "sdk-starting");
   assert.equal(processingReaction(1), "idle");
   assert.equal(processingReaction(4), "ignore");
+  assert.equal(fileIdleAction("idle", true, "file"), "end-file");
+  assert.equal(fileIdleAction("idle", false, "file"), "ignore");
+  assert.equal(fileIdleAction("idle", true, "camera"), "ignore");
+  assert.equal(fileIdleAction("running", true, "file"), "ignore");
   const seen = [];
   const status = handleSdkError(8, "processing failed", {
     classify: classifySdkError,

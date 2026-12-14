@@ -94,3 +94,28 @@ export function modeCopyKey(key, fileOn) {
   if (key === "stopped") return "fileStopped";
   return key;
 }
+
+/**
+ * Esc copy follows the mode that just stopped. A scripted clock never opened the camera.
+ * @param {unknown} kind
+ * @returns {"stopped" | "fileStopped" | "sampleStopped"}
+ */
+export function stopCopyKey(kind) {
+  if (kind === "file") return "fileStopped";
+  if (kind === "script") return "sampleStopped";
+  return "stopped";
+}
+
+/**
+ * A start that is still opening must not take a second start.
+ * Language, mute, and Esc stay available.
+ * @param {unknown} pending
+ * @param {unknown} key
+ * @returns {"ignore" | "allow"}
+ */
+export function shortcutWhilePending(pending, key) {
+  if (pending !== "live" && pending !== "file") return "allow";
+  const name = String(key || "").toLowerCase();
+  if (name === "r" || name === "space") return "ignore";
+  return "allow";
+}

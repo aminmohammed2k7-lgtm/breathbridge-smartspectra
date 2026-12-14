@@ -55,28 +55,41 @@ export const TidePool = forwardRef<
     setLevel(swell: number, _drift: number, driftEnabled: boolean) {
       target.current.swell = Math.min(1, Math.max(0, swell));
       target.current.driftEnabled = driftEnabled;
+      if (!reducedNow.current || !bar.current) return;
+      shown.current = target.current.swell;
+      const amount = settle.current == null ? shown.current : settle.current;
+      bar.current.style.width = `${Math.round(amount * 100)}%`;
     },
     setSettle(progress: number | null) {
       if (progress == null || !Number.isFinite(progress)) {
         settle.current = null;
-        return;
+      } else {
+        settle.current = Math.min(1, Math.max(0, progress));
       }
-      settle.current = Math.min(1, Math.max(0, progress));
+      if (!reducedNow.current || !bar.current) return;
+      const amount = settle.current == null ? shown.current : settle.current;
+      bar.current.style.width = `${Math.round(amount * 100)}%`;
     },
   }));
 
   useEffect(() => {
     let frame = 0;
     const draw = (now: number) => {
+      if (reducedNow.current) {
+        shown.current = target.current.swell;
+        if (bar.current) {
+          const amount = settle.current == null ? shown.current : settle.current;
+          bar.current.style.width = `${Math.round(amount * 100)}%`;
+        }
+        frame = 0;
+        return;
+      }
       frame = requestAnimationFrame(draw);
       const dt = last.current ? Math.min(0.05, (now - last.current) / 1000) : 0.016;
       last.current = now;
       const goal = target.current.swell;
       const before = shown.current;
       const driftOn = target.current.driftEnabled;
-      if (reducedNow.current && bar.current) {
-        bar.current.style.width = `${Math.round(before * 100)}%`;
-      }
       if (!driftOn && settle.current == null && Math.abs(before - goal) < 0.0005) return;
       if (driftOn) {
         const blend = 1 - Math.exp(-dt / 0.18);
@@ -87,9 +100,6 @@ export const TidePool = forwardRef<
       }
       const amount = shown.current;
       const shift = driftOn ? drift.current : 0;
-      if (reducedNow.current && bar.current) {
-        bar.current.style.width = `${Math.round(amount * 100)}%`;
-      }
       if (!reducedNow.current && (driftOn || Math.abs(before - goal) >= 0.0005)) {
         back.current?.setAttribute(
           "d",
@@ -109,7 +119,7 @@ export const TidePool = forwardRef<
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [reduced]);
 
   return (
     <div className={resting ? "tide-stage tide-rest" : "tide-stage"}>

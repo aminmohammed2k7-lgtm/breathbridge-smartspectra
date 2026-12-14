@@ -13,6 +13,7 @@ import {
   isDecoderMissing,
   metricAttemptPlan,
   processingReaction,
+  fileIdleAction,
   reconnectPlan,
   requireDecoder,
 } from "./session-policy.mjs";
@@ -446,8 +447,9 @@ function wire(instance, decodeMetrics, sdkMod) {
       void stopLiveUnlocked({ silent: true });
       return;
     }
-    if (reaction === "idle" && sawRunning && liveOpts.kind === "file") {
+    if (fileIdleAction(reaction, sawRunning, liveOpts.kind) === "end-file") {
       send({ type: "status", status: "file-ended" });
+      void stopLiveUnlocked({ silent: true });
     }
   });
   const emitDecoded = (buf, timestampUs, eventType) => {

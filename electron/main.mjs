@@ -128,6 +128,9 @@ function installGuards(origin) {
   ses.webRequest.onHeadersReceived((details, callback) => {
     const responseHeaders = { ...details.responseHeaders };
     responseHeaders["Content-Security-Policy"] = [contentSecurityPolicy(serverOrigin)];
+    responseHeaders["Permissions-Policy"] = ["camera=(), microphone=(), geolocation=()"];
+    responseHeaders["Referrer-Policy"] = ["no-referrer"];
+    responseHeaders["X-Content-Type-Options"] = ["nosniff"];
     callback({ responseHeaders });
   });
 }

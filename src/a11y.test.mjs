@@ -7,8 +7,10 @@ import {
   meterValue,
   modeCopyKey,
   prefsWithoutKey,
+  shortcutWhilePending,
   spaceKeyAction,
   splitLegacyPrefs,
+  stopCopyKey,
 } from "./a11y.mjs";
 
 test("the tide meter uses a continuous swell, not a binary inhale flag", () => {
@@ -62,6 +64,19 @@ test("a video file does not reuse the camera-pause line", () => {
   assert.equal(modeCopyKey("lowFps", true), "lowFps");
   assert.equal(modeCopyKey("signalPaused", false), "signalPaused");
   assert.equal(modeCopyKey("stopped", false), "stopped");
+});
+
+test("esc names the mode that stopped, and a second start waits", () => {
+  assert.equal(stopCopyKey("file"), "fileStopped");
+  assert.equal(stopCopyKey("script"), "sampleStopped");
+  assert.equal(stopCopyKey("camera"), "stopped");
+  assert.equal(stopCopyKey(""), "stopped");
+  assert.equal(shortcutWhilePending("live", "r"), "ignore");
+  assert.equal(shortcutWhilePending("file", "space"), "ignore");
+  assert.equal(shortcutWhilePending("live", "l"), "allow");
+  assert.equal(shortcutWhilePending("live", "m"), "allow");
+  assert.equal(shortcutWhilePending("", "r"), "allow");
+  assert.equal(shortcutWhilePending("", "space"), "allow");
 });
 
 test("reduced motion uses the standard media query", () => {
