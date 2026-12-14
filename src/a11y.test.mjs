@@ -13,7 +13,9 @@ import {
   stopCopyKey,
   joinLiveLines,
   localeFromPrefs,
+  nextLocale,
   publicErrorLine,
+  statusVoiceKey,
 } from "./a11y.mjs";
 
 test("the tide meter uses a continuous swell, not a binary inhale flag", () => {
@@ -104,6 +106,17 @@ test("an error line hides paths and stacks", () => {
   assert.equal(publicErrorLine(new Error("line one\nline two")), "");
   assert.equal(publicErrorLine("   "), "");
   assert.equal(publicErrorLine(null), "");
+});
+
+test("language and status voice keys name the next state", () => {
+  assert.equal(nextLocale("en"), "am");
+  assert.equal(nextLocale("am"), "om");
+  assert.equal(nextLocale("om"), "en");
+  assert.equal(nextLocale("fr"), "en");
+  assert.equal(nextLocale(null), "en");
+  assert.equal(statusVoiceKey(true), "statusVoiceOn");
+  assert.equal(statusVoiceKey(false), "statusVoiceOff");
+  assert.equal(statusVoiceKey("yes"), "statusVoiceOff");
 });
 
 test("reduced motion uses the standard media query", () => {

@@ -40,10 +40,12 @@ import {
   joinLiveLines,
   meterValue,
   modeCopyKey,
+  nextLocale,
   prefsWithoutKey,
   shortcutWhilePending,
   spaceKeyAction,
   splitLegacyPrefs,
+  statusVoiceKey,
   stopCopyKey,
 } from "@/a11y.mjs";
 
@@ -1297,12 +1299,21 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "m" || event.key === "M") {
         event.preventDefault();
-        setStatusCues((value) => !value);
+        const next = !statusCuesRef.current;
+        setStatusCues(next);
+        const line = translate(localeRef.current, statusVoiceKey(next));
+        announceRef.current(line);
+        speakLine(line, localeRef.current);
         return;
       }
       if (event.key === "l" || event.key === "L") {
         event.preventDefault();
-        setLocale((current) => (current === "en" ? "am" : current === "am" ? "om" : "en"));
+        const next = nextLocale(localeRef.current);
+        document.documentElement.lang = speechLang(next);
+        setLocale(next);
+        const line = LOCALE_LABELS[next];
+        announceRef.current(line);
+        if (speechRef.current || statusCuesRef.current) speakLine(line, next);
         return;
       }
       if (event.key === "r" || event.key === "R") {
@@ -1960,7 +1971,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 </div>
               ) : null}
               {screen === "live" && paused ? (
-                <p className="replay-badge">
+                <p className="pose-note">
                   {translate(
                     locale,
                     hold === "move"

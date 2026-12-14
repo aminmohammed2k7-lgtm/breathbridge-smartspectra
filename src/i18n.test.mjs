@@ -90,6 +90,10 @@ test("copy stays inside adult wellness wording", () => {
   assert.equal(COPY.en.hintEsc, "End session");
   assert.match(COPY.en.hintEscLive, /live camera/i);
   assert.equal(COPY.en.shortcuts, "Shortcuts");
+  assert.equal(COPY.en.statusVoiceOn, "Status voice on.");
+  assert.equal(COPY.en.statusVoiceOff, "Status voice off.");
+  assert.ok(COPY.am.statusVoiceOn.length > 0);
+  assert.ok(COPY.om.statusVoiceOff.length > 0);
   assert.match(COPY.en.errorBody, /camera stays off/i);
   assert.equal(COPY.en.errorReload, "Reload");
   assert.equal(COPY.am.hintEsc.length > 0, true);

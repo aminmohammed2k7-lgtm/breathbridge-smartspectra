@@ -163,3 +163,23 @@ export function publicErrorLine(error) {
   if (/[\n\r]/.test(text) || text.includes("\\") || text.includes("/")) return "";
   return text;
 }
+
+/**
+ * Language key order is English, then Amharic, then Afaan Oromo, then English again.
+ * @param {unknown} current
+ * @returns {"en" | "am" | "om"}
+ */
+export function nextLocale(current) {
+  if (current === "en") return "am";
+  if (current === "am") return "om";
+  return "en";
+}
+
+/**
+ * Copy key for the status-voice confirmation. Only a real on state says on.
+ * @param {unknown} on
+ * @returns {"statusVoiceOn" | "statusVoiceOff"}
+ */
+export function statusVoiceKey(on) {
+  return on === true ? "statusVoiceOn" : "statusVoiceOff";
+}
