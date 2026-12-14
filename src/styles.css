@@ -142,7 +142,7 @@
   input,
   select {
     scroll-margin-top: 3.25rem;
-    scroll-margin-bottom: 7rem;
+    scroll-margin-bottom: 12rem;
   }
 
   button:not(:disabled):hover,
@@ -277,6 +277,7 @@
   bottom: 0;
   z-index: 20;
   padding-top: 0.75rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   background: #0d171c;
   border-top: 1px solid rgba(215, 165, 106, 0.35);
 }
@@ -655,6 +656,19 @@ button.is-off {
   line-height: 1.4;
 }
 
+@media (max-width: 40rem) {
+  .shortcut-list {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding: 0.2rem 0.1rem 0.35rem;
+  }
+
+  .shortcut-list li {
+    flex: 0 0 auto;
+  }
+}
+
 .shortcut-list kbd {
   display: inline-flex;
   align-items: center;
@@ -688,13 +702,11 @@ dialog.settings-panel {
   left: auto;
   margin: 0;
   display: none;
-  align-content: start;
-  gap: 1.1rem;
   width: min(100%, 28rem);
   max-height: 100dvh;
   height: auto;
   overflow-y: auto;
-  padding: 1.25rem 1.25rem 2rem;
+  padding: 0;
   background: var(--color-slate);
   color: var(--color-foam);
   border: 0;
@@ -703,7 +715,15 @@ dialog.settings-panel {
 }
 
 dialog.settings-panel[open] {
+  display: block;
+}
+
+.settings-sheet {
   display: grid;
+  align-content: start;
+  gap: 1.1rem;
+  min-height: 100%;
+  padding: 1.25rem 1.25rem 2rem;
 }
 
 dialog.settings-panel::backdrop {

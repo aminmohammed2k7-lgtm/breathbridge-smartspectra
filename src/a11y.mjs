@@ -135,7 +135,12 @@ export function joinLiveLines(lines) {
     seen.add(text);
     unique.push(text);
   }
-  return unique.join(" ");
+  return unique
+    .map((text, index) => {
+      if (index === unique.length - 1 || /[.!?።]$/.test(text)) return text;
+      return `${text}.`;
+    })
+    .join(" ");
 }
 
 /**

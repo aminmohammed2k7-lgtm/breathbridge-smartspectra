@@ -88,6 +88,7 @@ test("esc names the mode that stopped, and a second start waits", () => {
 test("a repeated status line is announced once", () => {
   assert.equal(joinLiveLines(["Camera off.", "Camera off.", ""]), "Camera off.");
   assert.equal(joinLiveLines(["In.", "Hold."]), "In. Hold.");
+  assert.equal(joinLiveLines(["Scripted Sample", "Center face"]), "Scripted Sample. Center face");
   assert.equal(joinLiveLines([null, "  ", "Settling."]), "Settling.");
   assert.equal(joinLiveLines("nope"), "");
 });

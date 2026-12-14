@@ -1698,11 +1698,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     {translate(locale, liveNote)}
                   </p>
                 ) : null}
-                {banner && !inSession ? (
-                  <p className="home-status" aria-hidden="true">
-                    {banner}
-                  </p>
-                ) : null}
+                {banner && !inSession ? <p className="home-status">{banner}</p> : null}
                 <p className="max-w-xl text-sm leading-relaxed text-mist">
                   {translate(locale, "sampleReplayNote")}
                 </p>
@@ -2151,7 +2147,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             {coach}
           </p>
         </main>
-        <footer className="shortcut-bar mx-auto w-full max-w-5xl px-5 pb-8 md:px-8">
+        <footer className="shortcut-bar mx-auto w-full max-w-5xl px-5 md:px-8">
           <ShortcutHints locale={locale} />
         </footer>
       </div>
@@ -2169,6 +2165,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             if (event.target === event.currentTarget) setSettingsOpen(false);
           }}
         >
+          <div className="settings-sheet">
           <div className="flex items-center justify-between gap-3">
             <h2 id="settings-title" className={`${display} text-2xl leading-snug`}>
               {translate(locale, "settings")}
@@ -2198,7 +2195,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={rememberKey}
                 onChange={(event) => {
                   const checked = event.target.checked;
@@ -2294,7 +2291,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={showPreview}
                 onChange={(event) => {
                   const enabled = event.target.checked;
@@ -2311,7 +2308,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={speech}
                 onChange={(event) => setSpeech(event.target.checked)}
               />
@@ -2320,7 +2317,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={speakTide}
                 onChange={(event) => setSpeakTide(event.target.checked)}
               />
@@ -2329,7 +2326,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={sound}
                 onChange={(event) => setSound(event.target.checked)}
               />
@@ -2338,7 +2335,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={phaseChime}
                 onChange={(event) => setPhaseChime(event.target.checked)}
               />
@@ -2347,7 +2344,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={statusCues}
                 onChange={(event) => setStatusCues(event.target.checked)}
               />
@@ -2376,7 +2373,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
             <label className="check-row">
               <input
                 type="checkbox"
-                className="mt-1 size-5 accent-sand"
+                className="mt-1 size-6 accent-sand"
                 checked={breathingOnly}
                 onChange={(event) => setBreathingOnly(event.target.checked)}
               />
@@ -2398,6 +2395,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               </p>
             ) : null}
           </section>
+          </div>
         </dialog>
       ) : null}
     </div>
