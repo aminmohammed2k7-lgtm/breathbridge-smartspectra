@@ -1906,7 +1906,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 aria-valuetext={phaseLabel}
               />
               {screen === "live" ? (
-                <div className="status-bar" aria-label={translate(locale, "liveTitle")}>
+                <div className="status-bar" role="group" aria-label={translate(locale, "liveTitle")}>
                   <StatusPill
                     label={translate(locale, "statusCamera")}
                     value={
@@ -1960,7 +1960,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 </div>
               ) : null}
               {screen === "live" && paused ? (
-                <p className="replay-badge" role="status">
+                <p className="replay-badge">
                   {translate(
                     locale,
                     hold === "move"
