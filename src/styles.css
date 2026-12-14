@@ -740,9 +740,14 @@ html[lang="am-ET"] .settings-section h3 {
   line-height: 1.45;
 }
 
+.skip-link:focus {
+  z-index: 40;
+  border: 2px solid #0d171c;
+}
+
 .text-button {
   min-height: 2.75rem;
-  padding: 0.35rem 0.15rem;
+  padding: 0.45rem 0.55rem;
   border: 0;
   background: transparent;
   color: var(--color-sand);
@@ -807,6 +812,49 @@ html[lang="am-ET"] .settings-section h3 {
 .noscript-card p {
   font-size: 1.05rem;
   line-height: 1.5;
+}
+
+.app-error {
+  display: grid;
+  min-height: 100dvh;
+  align-content: center;
+  justify-items: center;
+  gap: 0.9rem;
+  padding: 2rem 1.25rem 3rem;
+  background: var(--color-night);
+  color: var(--color-foam);
+  text-align: center;
+}
+
+.app-error h1 {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--color-sand);
+  font-size: 1.7rem;
+  line-height: 1.35;
+}
+
+.app-error p {
+  margin: 0;
+  max-width: 36rem;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.app-error button {
+  min-height: 2.75rem;
+  margin-top: 0.35rem;
+  padding: 0.45rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-sand);
+  color: var(--color-night);
+  font: inherit;
+  font-weight: 600;
+}
+
+.app-error button:hover {
+  background: var(--color-sand-deep);
 }
 
 .check-row {

@@ -1522,13 +1522,13 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       </div>
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-20 focus:rounded-full focus:bg-sand focus:px-4 focus:py-2 focus:text-night"
+        className="skip-link sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-40 focus:rounded-full focus:border-2 focus:border-night focus:bg-sand focus:px-4 focus:py-2 focus:text-night"
       >
         {translate(locale, "skip")}
       </a>
       <div inert={settingsOpen ? true : undefined}>
         <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-8">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Waves className="size-6 text-sand" aria-hidden="true" />
             <div>
               <p className={`${display} text-xl leading-snug`}>NefasTide</p>
@@ -1604,7 +1604,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 <label className="check-row">
                   <input
                     type="checkbox"
-                    className="mt-1 size-5 accent-sand"
+                    className="mt-1 size-6 accent-sand"
                     checked={adultOk}
                     onChange={(event) => setAdultOk(event.target.checked)}
                   />
@@ -1613,7 +1613,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                 <label className="check-row">
                   <input
                     type="checkbox"
-                    className="mt-1 size-5 accent-sand"
+                    className="mt-1 size-6 accent-sand"
                     checked={consent}
                     onChange={(event) => setConsent(event.target.checked)}
                   />
@@ -2413,7 +2413,7 @@ function StatusPill({
 
 function ShortcutHints({ locale }: { locale: Locale }) {
   return (
-    <ul className="shortcut-list" aria-label={translate(locale, "keyboard")}>
+    <ul className="shortcut-list" aria-label={translate(locale, "shortcuts")}>
       <li>
         <kbd>Space</kbd>
         <span>{translate(locale, "hintSpace")}</span>
@@ -2432,7 +2432,10 @@ function ShortcutHints({ locale }: { locale: Locale }) {
       </li>
       <li>
         <kbd>Esc</kbd>
-        <span>{translate(locale, "hintEsc")}</span>
+        <span>
+          {translate(locale, "hintEsc")}
+          <span className="sr-only"> {translate(locale, "hintEscLive")}</span>
+        </span>
       </li>
     </ul>
   );

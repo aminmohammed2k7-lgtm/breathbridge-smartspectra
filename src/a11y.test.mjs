@@ -12,6 +12,8 @@ import {
   splitLegacyPrefs,
   stopCopyKey,
   joinLiveLines,
+  localeFromPrefs,
+  publicErrorLine,
 } from "./a11y.mjs";
 
 test("the tide meter uses a continuous swell, not a binary inhale flag", () => {
@@ -85,6 +87,23 @@ test("a repeated status line is announced once", () => {
   assert.equal(joinLiveLines(["In.", "Hold."]), "In. Hold.");
   assert.equal(joinLiveLines([null, "  ", "Settling."]), "Settling.");
   assert.equal(joinLiveLines("nope"), "");
+});
+
+test("saved language stays inside the three locales", () => {
+  assert.equal(localeFromPrefs({ locale: "am" }), "am");
+  assert.equal(localeFromPrefs({ locale: "om" }), "om");
+  assert.equal(localeFromPrefs({ locale: "en" }), "en");
+  assert.equal(localeFromPrefs({ locale: "fr" }), "en");
+  assert.equal(localeFromPrefs(null), "en");
+  assert.equal(localeFromPrefs("am"), "am");
+});
+
+test("an error line hides paths and stacks", () => {
+  assert.equal(publicErrorLine(new Error("The tide could not draw.")), "The tide could not draw.");
+  assert.equal(publicErrorLine(new Error("failed at /src/app.tsx")), "");
+  assert.equal(publicErrorLine(new Error("line one\nline two")), "");
+  assert.equal(publicErrorLine("   "), "");
+  assert.equal(publicErrorLine(null), "");
 });
 
 test("reduced motion uses the standard media query", () => {

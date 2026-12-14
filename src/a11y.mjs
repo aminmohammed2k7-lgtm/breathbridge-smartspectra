@@ -137,3 +137,29 @@ export function joinLiveLines(lines) {
   }
   return unique.join(" ");
 }
+
+/**
+ * Saved language is only one of the three locales. Anything else is English.
+ * @param {unknown} stored
+ * @returns {"en" | "am" | "om"}
+ */
+export function localeFromPrefs(stored) {
+  const source =
+    stored && typeof stored === "object" && "locale" in stored ? stored.locale : stored;
+  if (source === "am" || source === "om" || source === "en") return source;
+  return "en";
+}
+
+/**
+ * A short error line can be shown. Paths, stacks, and long dumps stay off the screen.
+ * @param {unknown} error
+ * @returns {string}
+ */
+export function publicErrorLine(error) {
+  const message =
+    error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const text = typeof message === "string" ? message.trim() : "";
+  if (!text || text.length > 160) return "";
+  if (/[\n\r]/.test(text) || text.includes("\\") || text.includes("/")) return "";
+  return text;
+}
