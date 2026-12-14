@@ -16,12 +16,12 @@ What a judge can check without a camera:
 
 There are four modes:
 
-| Mode | Camera | Network | What it does |
-| --- | --- | --- | --- |
-| **Scripted Sample** | Never opens | Works offline, no API key | Plays a sine clock written in this app so the tide, stability pills, language switch, and audio pacer can be tried at once. The gold pin says SCRIPTED SAMPLE. The numbers are fixtures, not measurements. |
-| **SDK file playback** | Never opens | Internet is required, only to validate the Presage API key and count credits | Desktop only. `useFile` reads a video you choose. Numbers appear only when the SDK emits them. A missing file does not start the SDK. Playback spacing of 33 ms and a 120 second cap are requests to the SDK, not measured results. |
-| **Live SDK mode** | Opens only after you confirm you are 18 or older and agree | Internet is required, only to validate the Presage API key and count credits | `@smartspectra/node-sdk` v3.5.0 reads supported signals on-device. Frames are not saved or uploaded. |
-| **Camera-free timer** | Never opens | Works offline | A Web Audio tide starts from a gentle pace, or from three breaths you mark yourself, then eases toward 6 breaths a minute. Those paces are guides you chose, not camera readings. |
+| Mode                  | Camera                                                     | Network                                                                      | What it does                                                                                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scripted Sample**   | Never opens                                                | Works offline, no API key                                                    | Plays a sine clock written in this app so the tide, stability pills, language switch, and audio pacer can be tried at once. The gold pin says SCRIPTED SAMPLE. The numbers are fixtures, not measurements.                          |
+| **SDK file playback** | Never opens                                                | Internet is required, only to validate the Presage API key and count credits | Desktop only. `useFile` reads a video you choose. Numbers appear only when the SDK emits them. A missing file does not start the SDK. Playback spacing of 33 ms and a 120 second cap are requests to the SDK, not measured results. |
+| **Live SDK mode**     | Opens only after you confirm you are 18 or older and agree | Internet is required, only to validate the Presage API key and count credits | `@smartspectra/node-sdk` v3.5.0 reads supported signals on-device. Frames are not saved or uploaded.                                                                                                                                |
+| **Camera-free timer** | Never opens                                                | Works offline                                                                | A Web Audio tide starts from a gentle pace, or from three breaths you mark yourself, then eases toward 6 breaths a minute. Those paces are guides you chose, not camera readings.                                                   |
 
 Live SDK mode does not work offline. If the network drops during Presage's key check, NefasTide says so, tears the old session down, and starts a new one when the check returns. It does not invent readings. Error 14 on the error event is `kSustainedLowFrameRate`: that session is finished, and NefasTide does not restart it on its own, even when the SDK marks it retryable. Validation code 14 is a different event. It means the face is too far, and the coach says to come a little closer. It does not end the session. The only way back after error 14 is the Try the camera again button, or Play the file again when the input was a video. Esc calls `stopAsync()` and then `destroy()`, each with a short timeout so the camera is released in under a second.
 
@@ -74,7 +74,7 @@ The window is Electron because the SmartSpectra SDK has to open the camera from 
 - `npm test` runs the pacer, stability gate, and language unit tests. It needs no API key and no camera.
 - `npm run dev` serves the same companion on 127.0.0.1:8080 for the camera-free timer, using the dev server.
 
-You can also paste the API key in Settings. Remember the key stores it with the operating system encryption in the desktop app. It is not written into page storage. Leave "Remember the key on this device" off if you do not want it stored. Delete local preferences removes the encrypted key, language, speech, sound, and camera choice.
+You can also paste the API key in Settings. Remember the key stores it with the operating system encryption in the desktop app. It is not written into page storage. Leave "Remember the key on this device" off if you do not want it stored. Delete local preferences asks once more, then removes the encrypted key, language, speech, sound, and camera choice.
 
 ![Settings](screenshots/settings.png)
 
@@ -138,7 +138,7 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 ## Keyboard and captions
 
-- Space starts, pauses, or resumes. R toggles the scripted sample. M toggles the eyes-closed status voice. L cycles language. Esc stops the camera.
+- Space starts, pauses, or resumes. R toggles the scripted sample. M toggles the eyes-closed status voice. L cycles language. Esc ends the session. On a live camera session, Esc turns the camera off. The Stop button uses that same line.
 - Enter activates the focused control. Tab moves through the language switch, the 18+ confirmation, the camera agreement, and every action.
 - Captions stay on even if this device has no Amharic or Oromo voice. Speech uses the device speech engine (Web Speech API), not a cloud model. Phase changes are also announced with a polite live region.
 - Tide sound is synthesized in the browser with the Web Audio API. The tone rises on the inhale, holds steady, then falls on the exhale. A short chime marks in, hold, and out. Spoken coach says those three cues when "Speak in, hold, and out" is on, so a full session works with your eyes closed. The audio pacer button mutes the tone. M toggles the eyes-closed status voice. It does not stop the spoken in, hold, and out words.
@@ -150,14 +150,14 @@ Press Space to start or pause a gentle tide. Or choose Match my breath first and
 
 NefasTide is a non-medical wellness tool for mindful breathing, for adults 18 and older. It is not for diagnosis or treatment. The same six points are on the consent screen before the camera can open.
 
-| Topic | What NefasTide does |
-| --- | --- |
-| Camera frames | Processed in memory on this device. Not stored and not uploaded. The small preview stays in memory for the session and is dropped when the camera stops. |
-| Presage network | `enableTelemetry: false` stops telemetry sessions and readiness reports. Authenticated TLS calls to Presage servers still run for the key check and for measurement processing. This is not an offline mode and it is not anonymous telemetry. See the [telemetry and privacy note](https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy). |
-| Local storage | Language, speech, tide sound, status voice, and camera choice live in page storage under `nefastide.prefs`. A remembered API key is encrypted by the desktop app and is not written into that entry. A chosen video path stays in memory for this session and is not written there either. No breathing or pulse history is saved. |
-| Retention and deletion | Delete local preferences clears page storage and the encrypted key in one step. There is no folder of saved frames. |
-| SDK telemetry | The SDK is constructed with `enableTelemetry: false`. |
-| Optional AI services | None. Cues are written in this app and spoken by the operating system Web Speech API. |
+| Topic                  | What NefasTide does                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Camera frames          | Processed in memory on this device. Not stored and not uploaded. The small preview stays in memory for the session and is dropped when the camera stops.                                                                                                                                                                                                  |
+| Presage network        | `enableTelemetry: false` stops telemetry sessions and readiness reports. Authenticated TLS calls to Presage servers still run for the key check and for measurement processing. This is not an offline mode and it is not anonymous telemetry. See the [telemetry and privacy note](https://presagetech.com/docs/smartspectra-sdk/telemetry-and-privacy). |
+| Local storage          | Language, speech, tide sound, status voice, and camera choice live in page storage under `nefastide.prefs`. A remembered API key is encrypted by the desktop app and is not written into that entry. A chosen video path stays in memory for this session and is not written there either. No breathing or pulse history is saved.                        |
+| Retention and deletion | Delete local preferences asks once more, then clears page storage and the encrypted key. There is no folder of saved frames.                                                                                                                                                                                                                              |
+| SDK telemetry          | The SDK is constructed with `enableTelemetry: false`.                                                                                                                                                                                                                                                                                                     |
+| Optional AI services   | None. Cues are written in this app and spoken by the operating system Web Speech API.                                                                                                                                                                                                                                                                     |
 
 Live Camera, SDK file playback, and the scripted sample stay separate. The scripted sample never opens the camera and never needs a key. SDK file playback never opens the camera. The header badge names the mode you are in.
 
@@ -182,7 +182,7 @@ Path 3, Live Camera. Confirm you are 18 or older, agree to the camera, and add a
 
 Also:
 
-- Space starts, pauses, or resumes. The shortcut bar at the bottom lists Space, R, M, and L.
+- Space starts, pauses, or resumes. The shortcut bar at the bottom lists Space, R, M, L, and Esc.
 - Spoken cues follow the language you picked, including "Center face in soft light" and "Breathing signal locked".
 - If the system asks for reduced motion, the tide becomes a quiet progress bar. The level still follows the breath.
 - Metric cadence is in Settings during a live session. It counts metric packets, not camera frames, and it is measured, not guessed. A slow picture is a separate note, from `frameSentThrough`, when camera frames fall below 25 per second. Telemetry stays off. Closing the window calls `destroy()`.
@@ -193,12 +193,12 @@ These four rows need a real camera session on a person's face. They are still pe
 
 What only a camera recording by Amin can fill in this table: a measured lock time, a measured metric cadence, a measured frame rate, and a measured Esc stop time. Code, tests, and the scripted clock cannot supply those.
 
-| Condition | Observed signal behavior | Tide behavior | Notes |
-| --- | --- | --- | --- |
-| Even diffuse daylight | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
+| Condition                                 | Observed signal behavior  | Tide behavior             | Notes                     |
+| ----------------------------------------- | ------------------------- | ------------------------- | ------------------------- |
+| Even diffuse daylight                     | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
 | Dim indoor light, breathing-only fallback | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
-| Talking, or an unstable signal left out | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
-| Camera covered, then Esc | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
+| Talking, or an unstable signal left out   | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
+| Camera covered, then Esc                  | pending, not yet recorded | pending, not yet recorded | pending, not yet recorded |
 
 ![18+ consent gate](screenshots/consent-gate.png)
 
@@ -208,15 +208,15 @@ A public DEV post for this repository was not found, so this file does not link 
 
 ## Signal mapping
 
-| SDK field | App behavior |
-| --- | --- |
-| `breathing.upperTrace` | Peak-to-peak gaps. The tide locks only after several intervals agree. |
-| `breathing.lowerTrace` | Received on device. Not shown as a number. |
-| `breathing.rate` | Shown only when stable is true and confidence is at least 45. Otherwise it stays on settling. |
-| `cardio.pulseRate` | Shown only when stable is true and confidence is at least 40. Otherwise it stays on settling. |
-| `cardio.hrv` | Shown as heart rhythm variation (HRV) only when stable is true and confidence is at least 50. Otherwise it stays on settling. |
-| `face.talking` (13) | Requested with the camera and file bundles. If the key refuses it, NefasTide drops it and says so. It is not shown as a number. Talking hides the other numbers. |
-| `ARTERIAL_PRESSURE_TRACE` (16) | Never requested. |
+| SDK field                      | App behavior                                                                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `breathing.upperTrace`         | Peak-to-peak gaps. The tide locks only after several intervals agree.                                                                                            |
+| `breathing.lowerTrace`         | Received on device. Not shown as a number.                                                                                                                       |
+| `breathing.rate`               | Shown only when stable is true and confidence is at least 45. Otherwise it stays on settling.                                                                    |
+| `cardio.pulseRate`             | Shown only when stable is true and confidence is at least 40. Otherwise it stays on settling.                                                                    |
+| `cardio.hrv`                   | Shown as heart rhythm variation (HRV) only when stable is true and confidence is at least 50. Otherwise it stays on settling.                                    |
+| `face.talking` (13)            | Requested with the camera and file bundles. If the key refuses it, NefasTide drops it and says so. It is not shown as a number. Talking hides the other numbers. |
+| `ARTERIAL_PRESSURE_TRACE` (16) | Never requested.                                                                                                                                                 |
 
 ## Project layout
 

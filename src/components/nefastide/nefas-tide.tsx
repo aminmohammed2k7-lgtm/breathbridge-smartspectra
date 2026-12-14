@@ -37,6 +37,7 @@ import {
   REDUCED_MOTION_QUERY,
   escapeAction,
   homeBlockNote,
+  joinLiveLines,
   meterValue,
   modeCopyKey,
   prefsWithoutKey,
@@ -169,7 +170,6 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const [ended, setEnded] = useState(false);
   const [signalHz, setSignalHz] = useState<number | null>(null);
   const [signalLow, setSignalLow] = useState(false);
-  const [statusNote, setStatusNote] = useState("");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [seenAt, setSeenAt] = useState({ pulse: 0, breathingRate: 0, hrv: 0 });
   const [talking, setTalking] = useState(false);
@@ -209,6 +209,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const [run, setRun] = useState<Run>("idle");
   const [coach, setCoach] = useState("");
   const [banner, setBanner] = useState("");
+  const [spoken, setSpoken] = useState("");
   const [phase, setPhase] = useState<GuideName>("inhale");
   const [guidePhase, setGuidePhase] = useState<GuideName>("inhale");
   const [readiness, setReadiness] = useState("");
@@ -263,6 +264,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   const replayOnRef = useRef(false);
   const fileOnRef = useRef(false);
   const stopKindRef = useRef<"camera" | "file" | "script">("script");
+  const spokenTimer = useRef<number | null>(null);
+  const spokenBatch = useRef<string[]>([]);
+  const announceRef = useRef<(line: string) => void>(() => {});
+  const showCoachRef = useRef<(line: string) => void>(() => {});
+  const showBannerRef = useRef<(line: string) => void>(() => {});
   const replayTimerRef = useRef<number | null>(null);
   const liveStartRef = useRef(0);
   const talkingRef = useRef(false);
@@ -296,9 +302,30 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
   reducedRef.current = reduced;
   phaseRef.current = phase;
 
+  announceRef.current = (line: string) => {
+    const nextLine = line.trim();
+    if (!nextLine) return;
+    if (!spokenBatch.current.includes(nextLine)) spokenBatch.current.push(nextLine);
+    if (spokenTimer.current != null) window.clearTimeout(spokenTimer.current);
+    spokenTimer.current = window.setTimeout(() => {
+      spokenTimer.current = null;
+      const next = joinLiveLines(spokenBatch.current);
+      spokenBatch.current = [];
+      if (next) setSpoken(next);
+    }, 0);
+  };
+  showCoachRef.current = (line: string) => {
+    setCoach(line);
+    announceRef.current(line);
+  };
+  showBannerRef.current = (line: string) => {
+    setBanner(line);
+    if (line.trim()) announceRef.current(line);
+  };
+
   const say = useCallback((key: string) => {
     const line = translate(localeRef.current, key);
-    setCoach(line);
+    showCoachRef.current(line);
     if (speechRef.current && mediaReadyRef.current) speakLine(line, localeRef.current);
   }, []);
 
@@ -319,8 +346,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     if (!force && now - lastStatusAtRef.current < 2500) return;
     lastStatusAtRef.current = now;
     const line = translate(localeRef.current, key);
-    setCoach(line);
-    setStatusNote(line);
+    showCoachRef.current(line);
+    announceRef.current(line);
     if (!statusCuesRef.current || !mediaReadyRef.current) return;
     speakLine(line, localeRef.current);
     const kind = key === "breathLocked" ? "lock" : "warn";
@@ -354,8 +381,8 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       /* no audio device */
     }
     const line = translate(localeRef.current, stopCopyKey(stopKindRef.current));
-    setCoach(line);
-    setStatusNote(line);
+    showCoachRef.current(line);
+    announceRef.current(line);
     if (statusCuesRef.current) speakLine(line, localeRef.current);
   }, []);
 
@@ -396,7 +423,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           lastCountdownRef.current = seconds;
           setCountdown(seconds);
           if (first || seconds === 0 || seconds % 10 === 0) {
-            setStatusNote(formatSettle(localeRef.current, seconds));
+            announceRef.current(formatSettle(localeRef.current, seconds));
           }
           if (seconds === 0 && !saidWaitRef.current) {
             saidWaitRef.current = true;
@@ -427,7 +454,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         phaseRef.current = step.phase;
         setGuidePhase(step.phase);
         setPhase(step.phase);
-        setStatusNote(translate(localeRef.current, step.phase));
+        announceRef.current(translate(localeRef.current, step.phase));
         if (soundRef.current && phaseChimeRef.current) {
           audioRef.current?.chime(step.phase);
         }
@@ -483,7 +510,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     tapsRef.current = [];
     setScreen("home");
     setRun("idle");
-    setBanner("");
+    showBannerRef.current("");
     setPreviewReady(false);
     setCountdown(null);
     setPace("");
@@ -502,7 +529,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     holdRef.current = "";
     setGuidePhase("inhale");
     guidePhaseRef.current = "inhale";
-    setCoach("");
+    showCoachRef.current("");
   }, [clearReplay, stopLoop]);
 
   const startGentle = useCallback(() => {
@@ -513,7 +540,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     runRef.current = "guiding";
     setScreen("timer");
     setRun("guiding");
-    setBanner("");
+    showBannerRef.current("");
     setPhase("inhale");
     say("gentleStarted");
     void ensureAudio();
@@ -528,7 +555,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     setScreen("timer");
     setRun("marking");
     setPace("");
-    setBanner("");
+    showBannerRef.current("");
     say("markPrompt");
   }, [say, stopLoop]);
 
@@ -537,7 +564,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     taps.push(performance.now());
     if (taps.length < 3) {
       const line = formatMark(localeRef.current, taps.length);
-      setCoach(line);
+      showCoachRef.current(line);
       if (speechRef.current) speakLine(line, localeRef.current);
       return;
     }
@@ -666,7 +693,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       runRef.current = "guiding";
       setRun("guiding");
       setCountdown(null);
-      setStatusNote(translate(localeRef.current, "breathLocked"));
+      announceRef.current(translate(localeRef.current, "breathLocked"));
       cueStatus("breathLocked", true);
       void ensureAudio();
       startLoop();
@@ -705,7 +732,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     setReplayOn(true);
     setScreen("live");
     setRun("guiding");
-    setBanner(translate(localeRef.current, "sampleReplay"));
+    showBannerRef.current(translate(localeRef.current, "sampleReplay"));
     setPreviewReady(false);
     setCountdown(null);
     setPace("");
@@ -733,9 +760,10 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       talkingRef.current = moment.talking;
       setTalking(moment.talking);
       if (moment.quiet) return;
-      if (moment.hold === "frame") setStatusNote(translate(localeRef.current, "centerFace"));
-      else if (moment.hold === "talk") setStatusNote(translate(localeRef.current, "talking"));
-      else if (moment.hold === "move") setStatusNote(translate(localeRef.current, "holdStill"));
+      if (moment.hold === "frame") announceRef.current(translate(localeRef.current, "centerFace"));
+      else if (moment.hold === "talk") announceRef.current(translate(localeRef.current, "talking"));
+      else if (moment.hold === "move")
+        announceRef.current(translate(localeRef.current, "holdStill"));
       if (moment.hold) apiRef.current.cueStatus("signalPaused");
       const stamp = sampleFrame(sampleTrace()).timestampUs;
       applyMetrics(moment.frame, stamp);
@@ -751,7 +779,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     }
     const bridge = window.nefastide;
     if (!bridge?.isDesktop) {
-      setBanner(translate(localeRef.current, "desktopOnly"));
+      showBannerRef.current(translate(localeRef.current, "desktopOnly"));
       say("desktopOnly");
       return;
     }
@@ -762,11 +790,11 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       replayOnRef.current = false;
       fileOnRef.current = false;
       setFileOn(false);
-      setBanner(translate(localeRef.current, "sdkStarting"));
+      showBannerRef.current(translate(localeRef.current, "sdkStarting"));
       const ready = await bridge.checkReadiness({ apiKey, breathingOnly });
       if (gen !== genRef.current) return;
       if (ready.message === "key-missing") {
-        setBanner(translate(localeRef.current, "keyMissing"));
+        showBannerRef.current(translate(localeRef.current, "keyMissing"));
         say("keyMissing");
         return;
       }
@@ -775,7 +803,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       setReadinessNote(typeof ready.reason === "string" ? ready.reason : "");
       if (verdict === "Blocked" || verdict === "Inconclusive") {
         const key = verdict === "Blocked" ? "blocked" : "inconclusive";
-        setBanner(translate(localeRef.current, key));
+        showBannerRef.current(translate(localeRef.current, key));
         say(key);
         return;
       }
@@ -791,7 +819,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       if (gen !== genRef.current) return;
       if (!started.ok) {
         const key = STATUS_KEY[started.message ?? ""] ?? "sessionError";
-        setBanner(translate(localeRef.current, key));
+        showBannerRef.current(translate(localeRef.current, key));
         say(key);
         return;
       }
@@ -807,7 +835,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       setEnded(false);
       setScreen("live");
       setRun("calibrating");
-      setBanner("");
+      showBannerRef.current("");
       setMetrics({ pulse: null, breathingRate: null, hrv: null });
       setPreviewReady(false);
       setCountdown(null);
@@ -835,13 +863,15 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       return;
     }
     if (!videoExtensionOk(filePath)) {
-      setBanner(translate(localeRef.current, filePath.trim() ? "fileType" : "fileEmpty"));
+      showBannerRef.current(
+        translate(localeRef.current, filePath.trim() ? "fileType" : "fileEmpty"),
+      );
       say(filePath.trim() ? "fileType" : "fileEmpty");
       return;
     }
     const bridge = window.nefastide;
     if (!bridge?.isDesktop || !bridge.startRecordedFile) {
-      setBanner(translate(localeRef.current, "desktopOnly"));
+      showBannerRef.current(translate(localeRef.current, "desktopOnly"));
       say("desktopOnly");
       return;
     }
@@ -850,7 +880,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
     try {
       clearReplay();
       replayOnRef.current = false;
-      setBanner(translate(localeRef.current, "fileStarting"));
+      showBannerRef.current(translate(localeRef.current, "fileStarting"));
       const started = await bridge.startRecordedFile({
         apiKey,
         videoPath: filePath,
@@ -863,7 +893,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         fileOnRef.current = false;
         setFileOn(false);
         const key = modeCopyKey(STATUS_KEY[started.message ?? ""] ?? "sessionError", true);
-        setBanner(translate(localeRef.current, key));
+        showBannerRef.current(translate(localeRef.current, key));
         say(key);
         return;
       }
@@ -882,7 +912,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       setEnded(false);
       setScreen("live");
       setRun("calibrating");
-      setBanner("");
+      showBannerRef.current("");
       setMetrics({ pulse: null, breathingRate: null, hrv: null });
       setPreviewReady(false);
       setCountdown(null);
@@ -1101,13 +1131,13 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       if (event.type === "status") {
         if (event.status === "reconnecting") {
           acceptRef.current = false;
-          setBanner(translate(localeRef.current, "reconnectBanner"));
+          showBannerRef.current(translate(localeRef.current, "reconnectBanner"));
           apiRef.current.say("reconnecting");
           return;
         }
         if (event.status === "reconnected") {
           acceptRef.current = true;
-          setBanner("");
+          showBannerRef.current("");
           apiRef.current.say("reconnected");
           return;
         }
@@ -1116,7 +1146,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           acceptRef.current = true;
           const softKey = STATUS_KEY[event.status];
           if (softKey) {
-            setBanner(translate(localeRef.current, softKey));
+            showBannerRef.current(translate(localeRef.current, softKey));
             if (event.status === "low-fps") {
               apiRef.current.cueStatus(
                 modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
@@ -1161,7 +1191,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           setTalking(true);
           setHold("talk");
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
-          setStatusNote(translate(localeRef.current, "talking"));
+          announceRef.current(translate(localeRef.current, "talking"));
           apiRef.current.cueStatus(
             modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
           );
@@ -1170,7 +1200,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           setHold("frame");
           setPoseKey(key);
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
-          setStatusNote(translate(localeRef.current, key));
+          announceRef.current(translate(localeRef.current, key));
           apiRef.current.cueStatus(
             modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
           );
@@ -1180,7 +1210,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
           holdRef.current = "move";
           setHold("move");
           setMetrics({ pulse: null, breathingRate: null, hrv: null });
-          setStatusNote(translate(localeRef.current, "holdStill"));
+          announceRef.current(translate(localeRef.current, "holdStill"));
           apiRef.current.cueStatus(
             modeCopyKey("signalPaused", fileOnRef.current && !replayOnRef.current),
           );
@@ -1211,6 +1241,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
 
   useEffect(() => {
     return () => {
+      if (spokenTimer.current != null) window.clearTimeout(spokenTimer.current);
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
       if (replayTimerRef.current != null) window.clearInterval(replayTimerRef.current);
@@ -1277,8 +1308,10 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
       if (event.key === "r" || event.key === "R") {
         event.preventDefault();
         if (shortcutWhilePending(pendingRef.current, "r") === "ignore") return;
-        if (replayOnRef.current) apiRef.current.stopAll();
-        else apiRef.current.startReplay();
+        if (replayOnRef.current) {
+          apiRef.current.stopAll();
+          apiRef.current.confirmStop();
+        } else apiRef.current.startReplay();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -1485,13 +1518,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
         {translate(locale, "wellbeingBanner")}
       </p>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {coach}
-      </div>
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {statusNote}
-      </div>
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {banner}
+        {spoken}
       </div>
       <a
         href="#content"
@@ -1710,7 +1737,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     disabled={starting}
                     aria-describedby={starting ? "start-wait" : undefined}
                     onClick={() => {
-                      setCoach(translate(locale, "sampleCue"));
+                      showCoachRef.current(translate(locale, "sampleCue"));
                       speakLine(translate(locale, "sampleCue"), locale);
                     }}
                   >
@@ -1729,7 +1756,7 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     <li>
                       {translate(locale, "cNetwork")}{" "}
                       <a
-                        className="text-sand underline decoration-sand/40 underline-offset-4 hover:text-foam"
+                        className="disclosure-link"
                         href={PRIVACY_DOC}
                         rel="noreferrer"
                         onClick={(event) => {
@@ -2050,7 +2077,14 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
                     {translate(locale, "timerAction")}
                   </button>
                 ) : null}
-                <button type="button" className={quiet} onClick={stopAll}>
+                <button
+                  type="button"
+                  className={quiet}
+                  onClick={() => {
+                    stopAll();
+                    confirmStop();
+                  }}
+                >
                   {translate(locale, "stop")}
                 </button>
                 {ended && !replayOn ? (
@@ -2335,11 +2369,21 @@ export function NefasTide({ hosted = false }: { hosted?: boolean } = {}) {
               />
               <span>{translate(locale, "breathingOnlySetting")}</span>
             </label>
-            <button type="button" className={quiet} onClick={deletePrefs}>
+            <button
+              type="button"
+              className={quiet}
+              aria-describedby={confirmDelete ? "delete-arm" : undefined}
+              onClick={deletePrefs}
+            >
               {confirmDelete
                 ? translate(locale, "confirmDelete")
                 : translate(locale, "deletePrefs")}
             </button>
+            {confirmDelete ? (
+              <p id="delete-arm" className="field-error" role="status">
+                {translate(locale, "deleteArmed")}
+              </p>
+            ) : null}
           </section>
         </dialog>
       ) : null}
@@ -2385,6 +2429,10 @@ function ShortcutHints({ locale }: { locale: Locale }) {
       <li>
         <kbd>L</kbd>
         <span>{translate(locale, "hintLang")}</span>
+      </li>
+      <li>
+        <kbd>Esc</kbd>
+        <span>{translate(locale, "hintEsc")}</span>
       </li>
     </ul>
   );

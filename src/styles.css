@@ -137,6 +137,14 @@
     filter: none;
   }
 
+  button,
+  a,
+  input,
+  select {
+    scroll-margin-top: 3.25rem;
+    scroll-margin-bottom: 5rem;
+  }
+
   button:not(:disabled):hover,
   [role="button"]:not(:disabled):hover {
     filter: brightness(1.06);
@@ -653,7 +661,7 @@ dialog.settings-panel {
   right: 0;
   left: auto;
   margin: 0;
-  display: grid;
+  display: none;
   align-content: start;
   gap: 1.1rem;
   width: min(100%, 28rem);
@@ -666,6 +674,10 @@ dialog.settings-panel {
   border: 0;
   border-left: 1px solid rgba(215, 165, 106, 0.45);
   box-shadow: -24px 0 60px rgba(0, 0, 0, 0.28);
+}
+
+dialog.settings-panel[open] {
+  display: grid;
 }
 
 dialog.settings-panel::backdrop {
@@ -761,8 +773,22 @@ html[lang="am-ET"] .settings-section h3 {
 }
 
 .field input:hover,
-.field select:hover {
+.field select:hover,
+.field input:focus-visible,
+.field select:focus-visible {
   border-color: var(--color-sand);
+}
+
+.disclosure-link {
+  color: var(--color-sand);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22rem;
+}
+
+.disclosure-link:hover {
+  color: var(--color-foam);
 }
 
 .noscript-card {

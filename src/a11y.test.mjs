@@ -11,6 +11,7 @@ import {
   spaceKeyAction,
   splitLegacyPrefs,
   stopCopyKey,
+  joinLiveLines,
 } from "./a11y.mjs";
 
 test("the tide meter uses a continuous swell, not a binary inhale flag", () => {
@@ -77,6 +78,13 @@ test("esc names the mode that stopped, and a second start waits", () => {
   assert.equal(shortcutWhilePending("live", "m"), "allow");
   assert.equal(shortcutWhilePending("", "r"), "allow");
   assert.equal(shortcutWhilePending("", "space"), "allow");
+});
+
+test("a repeated status line is announced once", () => {
+  assert.equal(joinLiveLines(["Camera off.", "Camera off.", ""]), "Camera off.");
+  assert.equal(joinLiveLines(["In.", "Hold."]), "In. Hold.");
+  assert.equal(joinLiveLines([null, "  ", "Settling."]), "Settling.");
+  assert.equal(joinLiveLines("nope"), "");
 });
 
 test("reduced motion uses the standard media query", () => {

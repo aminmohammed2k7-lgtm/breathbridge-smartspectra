@@ -119,3 +119,21 @@ export function shortcutWhilePending(pending, key) {
   if (name === "r" || name === "space") return "ignore";
   return "allow";
 }
+
+/**
+ * One polite line. Identical copies and blanks are not repeated.
+ * @param {unknown} lines
+ * @returns {string}
+ */
+export function joinLiveLines(lines) {
+  const seen = new Set();
+  const unique = [];
+  const list = Array.isArray(lines) ? lines : [];
+  for (const line of list) {
+    const text = typeof line === "string" ? line.trim() : "";
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    unique.push(text);
+  }
+  return unique.join(" ");
+}
